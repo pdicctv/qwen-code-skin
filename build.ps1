@@ -52,16 +52,19 @@ if (-not $NoZip) {
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $parent = Split-Path -Parent $here
-    $files = Get-ChildItem -LiteralPath $here -Recurse -File |
-        Where-Object { $_.Name -notmatch '^(\.DS_Store|Thumbs\.db)$' } |
+    $files = Get-ChildItem -LiteralPath $here -Recurse -File -Force |
+        Where-Object {
+            $relative = $_.FullName.Substring($here.Length + 1)
+            $relative -notmatch '^\.git(\\|$)' -and $_.Name -notmatch '^(\.DS_Store|Thumbs\.db)$'
+        } |
         Sort-Object FullName
     $stream = [IO.File]::Open($zip, [IO.FileMode]::Create)
     $archive = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($file in $files) {
-            # ZIP spec requires forward slashes; also keeps the top-level qwen-code-skin/ folder.
-            $entry = $file.FullName.Substring($parent.Length + 1).Replace('\', '/')
+            # ZIP spec requires forward slashes. Use a stable top-level folder
+            # regardless of what the local checkout directory is called.
+            $entry = 'qwen-code-skin/' + $file.FullName.Substring($here.Length + 1).Replace('\', '/')
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
         }
     } finally { $archive.Dispose(); $stream.Dispose() }
