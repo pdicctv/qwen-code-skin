@@ -1,11 +1,13 @@
 ﻿param(
     [string]$AppRoot = '',
-    [switch]$Restart
+    [switch]$Restart,
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $here 'locate.ps1')
+. (Join-Path $here 'html-patch.ps1')
 $AppRoot = Resolve-QwenCodeAppRoot $AppRoot
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $index = Join-Path $AppRoot 'index.html'
@@ -17,7 +19,7 @@ if (-not (Test-Path -LiteralPath $index)) {
 Write-Host '[1/5] 生成 Qwen Code 首页（保留原版内容，仅追加皮肤入口）'
 $html = [IO.File]::ReadAllText($index, $utf8)
 # Remove an existing skin block / legacy debug hook, so install is idempotent.
-$html = [regex]::Replace($html, '[ \t]*<!--\s*QWEN_CODE_SKIN_START\s*-->[\s\S]*?<!--\s*QWEN_CODE_SKIN_END\s*-->[ \t]*\r?\n?', '')
+$html = Remove-QwenSkinBlock -Html $html
 $html = [regex]::Replace($html, '[ \t]*<script src="/assets/qwen-skin/(?:debug-dump|dom-dump)\.js"></script>[ \t]*\r?\n?', '')
 if ($html -match 'QWEN_CODE_SKIN_START|qwen-skin/(?:debug-dump|dom-dump)') {
     throw '清理旧的皮肤注入标记失败。'
@@ -25,18 +27,12 @@ if ($html -match 'QWEN_CODE_SKIN_START|qwen-skin/(?:debug-dump|dom-dump)') {
 if ($html -notmatch '<div id="root"></div>') {
     throw 'index.html 结构不符合 Qwen Code Desktop 0.32.0，已中止（没有写入任何文件）。'
 }
-
-$insertLines = @(
-    '<!-- QWEN_CODE_SKIN_START -->',
-    '<link rel="stylesheet" href="/assets/qwen-skin/qwen-skin.css">',
-    '<script src="/assets/qwen-skin/themes.js"></script>',
-    '<script src="/assets/qwen-skin/qwen-skin-ambient.js"></script>',
-    '<script src="/assets/qwen-skin/skinPack.js"></script>',
-    '<script src="/assets/qwen-skin/qwen-skin.js"></script>',
-    '<!-- QWEN_CODE_SKIN_END -->'
-)
-$newHtml = $html.Replace('</head>', ($insertLines -join "`n") + "`n</head>")
-if ($newHtml -eq $html) { throw 'index.html 中没有找到 </head>，安装中止。' }
+try {
+    $newHtml = Add-QwenSkinBlock -Html $html -Lines (Get-QwenSkinInsertLines)
+} catch {
+    throw ("无法插入皮肤入口：" + $_.Exception.Message + " 安装中止。")
+}
+if ($newHtml -eq $html) { throw '皮肤入口没有写入 index.html，安装中止。' }
 [IO.File]::WriteAllText($index, $newHtml, $utf8)
 
 # The server prefers index.html.gz when the browser sends Accept-Encoding: gzip.
@@ -62,9 +58,29 @@ Copy-Item -LiteralPath (Join-Path $here 'skinPack.js') -Destination $assetsDst -
 Copy-Item -LiteralPath (Join-Path $here 'themes.js') -Destination $assetsDst -Force
 Copy-Item -Path (Join-Path $here 'assets\*') -Destination $assetsDst -Recurse -Force
 
-Write-Host '[3/5] 检查文件'
+Write-Host '[3/5] 生成 vault 访问配置并检查文件'
+$dataRoot = Join-Path $env:USERPROFILE '.qwen-code-skin'
+$tokenPath = Join-Path $dataRoot 'vault-token'
+New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
+$token = ''
+if (Test-Path -LiteralPath $tokenPath) {
+    try { $token = ([IO.File]::ReadAllText($tokenPath, $utf8)).Trim() } catch { }
+}
+if ($token -notmatch '^[0-9a-f]{64}$') {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $token = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    [IO.File]::WriteAllText($tokenPath, $token, $utf8)
+    Write-Host '      已生成 vault 访问令牌（通过本地生成的 vault-config.js 下发给页面）'
+} else {
+    Write-Host '      沿用已有 vault 访问令牌'
+}
+$vaultConfig = "window.__QWEN_SKIN_VAULT__ = { origin: 'http://127.0.0.1:43177', token: '$token' };`n"
+[IO.File]::WriteAllText((Join-Path $assetsDst 'vault-config.js'), $vaultConfig, $utf8)
+
 $required = @(
-    'qwen-skin.css', 'qwen-skin.js', 'qwen-skin-ambient.js', 'skinPack.js', 'themes.js',
+    'qwen-skin.css', 'qwen-skin.js', 'qwen-skin-ambient.js', 'skinPack.js', 'themes.js', 'vault-config.js',
     'themes\sakura-twilight\wallpaper.jpg',
     'shared\mascot-chibi.png', 'shared\mascot-fullbody.png', 'shared\mascot-fullbody-alt.png',
     'shared\intro-porcelain.png', 'shared\intro-velvet.jpg'
@@ -78,57 +94,99 @@ Write-Host ("      皮肤文件已就位：$assetsDst")
 Write-Host ("      index.html {0} 字节；index.html.gz {1} 字节" -f (Get-Item -LiteralPath $index).Length, (Get-Item -LiteralPath $gzPath).Length)
 
 Write-Host '[4/5] 启动本地皮肤仓库（DIY 导入 / 跨重启保存）'
-$vaultScript = Join-Path $here 'skin-vault.cjs'
 $nodeExe = Get-QwenCodeBundledNode $AppRoot
 if (-not $nodeExe) {
     $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
     if ($nodeCmd) { $nodeExe = $nodeCmd.Source }
 }
-if ($nodeExe -and (Test-Path -LiteralPath $vaultScript)) {
+if ($nodeExe) {
+    # Stop any previous vault instance (whether it was started from the repo or
+    # from the stable server directory).
     Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -and $_.CommandLine -match 'skin-vault\.cjs' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Milliseconds 350
-    Start-Process -FilePath $nodeExe -ArgumentList ('"' + $vaultScript + '"') -WorkingDirectory $here -WindowStyle Hidden | Out-Null
+
+    # Install-time copies only: the autostart entry and running service point at
+    # this stable directory, never at the repository the user happened to run
+    # install.ps1 from.  Moving or deleting the repo therefore cannot break it.
+    $serverDir = Join-Path $dataRoot 'server'
+    $serverScript = Join-Path $serverDir 'skin-vault.cjs'
+    New-Item -ItemType Directory -Path $serverDir -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $here 'skin-vault.cjs') -Destination $serverScript -Force
+    Copy-Item -LiteralPath (Join-Path $here 'skinPack.js') -Destination (Join-Path $serverDir 'skinPack.js') -Force
+
+    Start-Process -FilePath $nodeExe -ArgumentList ('"' + $serverScript + '"') -WorkingDirectory $serverDir -WindowStyle Hidden | Out-Null
     $vaultOk = $false
+    $pingUrl = 'http://127.0.0.1:43177/ping?token=' + $token
     for ($i = 0; $i -lt 20; $i++) {
         try {
-            $ping = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:43177/ping' -TimeoutSec 2
-            if ($ping.StatusCode -eq 200) { $vaultOk = $true; break }
+            $ping = Invoke-WebRequest -UseBasicParsing -Uri $pingUrl -TimeoutSec 2
+            if ($ping.StatusCode -eq 200) {
+                $pong = $null
+                try { $pong = $ping.Content | ConvertFrom-Json } catch { }
+                if ($pong -and $pong.ok -and $pong.auth) { $vaultOk = $true; break }
+            }
         } catch { }
         Start-Sleep -Milliseconds 200
     }
-    if ($vaultOk) { Write-Host '      本地皮肤仓库已启动：http://127.0.0.1:43177' }
-    else { Write-Warning '本地皮肤仓库没有响应；DIY 导入不可用，但内置 7 套主题不受影响。' }
+    if ($vaultOk) { Write-Host '      本地皮肤仓库已启动：http://127.0.0.1:43177（已启用令牌校验）' }
+    else { Write-Warning '本地皮肤仓库没有响应或仍是旧版本；DIY 导入不可用，但内置 7 套主题不受影响。' }
 
-    # 登录后自动启动（压缩后的自定义皮肤仍可用）；卸载时会移除。
-    $autoDir = Join-Path $env:USERPROFILE '.qwen-code-skin'
-    New-Item -ItemType Directory -Path $autoDir -Force | Out-Null
-    $vbs = Join-Path $autoDir 'vault-launcher.vbs'
+    # 登录后自动启动（服务文件在稳定目录，仓库移动不影响它）；卸载时会移除。
+    $vbs = Join-Path $dataRoot 'vault-launcher.vbs'
     $vbsText = @'
 Set sh = CreateObject("WScript.Shell")
 sh.Run """NODE_EXE"" ""VAULT_SCRIPT""", 0, False
 '@
-    $vbsText = $vbsText.Replace('NODE_EXE', $nodeExe).Replace('VAULT_SCRIPT', $vaultScript)
+    $vbsText = $vbsText.Replace('NODE_EXE', $nodeExe).Replace('VAULT_SCRIPT', $serverScript)
     [IO.File]::WriteAllText($vbs, $vbsText, [Text.Encoding]::Unicode)
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (-not (Test-Path -LiteralPath $runKey)) { New-Item -Path $runKey -Force | Out-Null }
     Set-ItemProperty -Path $runKey -Name 'QwenCodeSkinVault' -Value ('wscript.exe "' + $vbs + '"')
 } else {
-    Write-Warning '没有找到 Node.js 或 skin-vault.cjs；DIY 导入与持久化暂不可用。'
+    Write-Warning '没有找到 Node.js，本地皮肤仓库不会启动。'
 }
 
 if ($Restart) {
     Write-Host '[5/5] 重启 Qwen Code Desktop'
     $exe = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $AppRoot)))) 'qwen-code-desktop.exe'
-    Get-Process -Name 'qwen-code-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 500
-    Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -match 'Qwen Code Desktop\\runtime\\qwen-code\\lib\\cli-entry\.js' -and $_.CommandLine -match '\bserve\b' } |
-        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Start-Sleep -Milliseconds 500
-    if (Test-Path -LiteralPath $exe) { Start-Process -FilePath $exe | Out-Null; Write-Host '      已重启，等它加载完就能看到新皮肤。' }
-    else { Write-Warning "没有找到 $exe，请手动重新打开 Qwen Code Desktop。" }
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Write-Warning "没有找到 $exe，请手动重新打开 Qwen Code Desktop。"
+    } else {
+        $appProcs = @(Get-Process -Name 'qwen-code-desktop' -ErrorAction SilentlyContinue)
+        if ($appProcs.Count -gt 0) {
+            Write-Host '      正在请求 Qwen Code Desktop 正常退出…'
+            foreach ($p in $appProcs) {
+                try { [void]$p.CloseMainWindow() } catch { }
+            }
+            $deadline = (Get-Date).AddSeconds(10)
+            while ((Get-Date) -lt $deadline) {
+                if (@(Get-Process -Name 'qwen-code-desktop' -ErrorAction SilentlyContinue).Count -eq 0) { break }
+                Start-Sleep -Milliseconds 250
+            }
+            $still = @(Get-Process -Name 'qwen-code-desktop' -ErrorAction SilentlyContinue)
+            if ($still.Count -gt 0) {
+                if ($Force) {
+                    Write-Host '      10 秒内未退出，-Force 已指定：强制结束旧进程。'
+                    $still | Stop-Process -Force -ErrorAction SilentlyContinue
+                    Start-Sleep -Milliseconds 500
+                } else {
+                    Write-Warning 'Qwen Code Desktop 未在 10 秒内退出，未强制结束。请手动完全退出后重新打开（不要重复启动）；需要自动强杀请用 -Restart -Force。'
+                }
+            }
+        }
+        $appAlive = @(Get-Process -Name 'qwen-code-desktop' -ErrorAction SilentlyContinue).Count -gt 0
+        if (-not $appAlive) {
+            # 清理旧实例遗留的 Web 服务进程（正常退出时一般已随之结束）。
+            Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CommandLine -match 'Qwen Code Desktop\\runtime\\qwen-code\\lib\\cli-entry\.js' -and $_.CommandLine -match '\bserve\b' } |
+                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Milliseconds 300
+            Start-Process -FilePath $exe | Out-Null
+            Write-Host '      已重新启动，等它加载完就能看到新皮肤。'
+        }
+    }
 } else {
     Write-Host '[5/5] 安装完成。请完全退出并重新打开 Qwen Code Desktop。'
 }

@@ -11,6 +11,7 @@
 'use strict';
 
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -32,6 +33,59 @@ function log(line) {
     fs.mkdirSync(DIR, { recursive: true });
     fs.appendFileSync(LOG, new Date().toISOString() + ' ' + line + '\n');
   } catch (e) { /* logging must never break the vault */ }
+}
+
+// Every request must present the per-install token.  It lives in a file only
+// readable by this user and is copied into the app's same-origin vault-config.js
+// by install.ps1.  Cross-origin web pages cannot read it (and without it they
+// cannot use the vault endpoints at all).
+const TOKEN_FILE = process.env.QWEN_SKIN_VAULT_TOKEN_FILE || path.join(os.homedir(), '.qwen-code-skin', 'vault-token');
+let TOKEN = '';
+try { TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch (e) { /* reported below */ }
+if (!/^[0-9a-f]{64}$/.test(TOKEN)) {
+  const message = 'Qwen Code Skin Vault: missing or invalid token file: ' + TOKEN_FILE;
+  log(message);
+  console.error(message);
+  process.exit(1);
+}
+const TOKEN_BUF = Buffer.from(TOKEN, 'utf8');
+const EXPECTED_HOST = HOST + ':' + PORT;
+
+function tokenOk(url) {
+  const got = Buffer.from(String(url.searchParams.get('token') || ''), 'utf8');
+  return got.length === TOKEN_BUF.length && crypto.timingSafeEqual(got, TOKEN_BUF);
+}
+
+function loopbackOrigin(raw) {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:') return null;
+    if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') return null;
+    if (!u.port) return null;
+    return u.origin;
+  } catch (e) { return null; }
+}
+
+function authorize(req, url) {
+  // Host check blocks DNS rebinding and requests addressed to another name.
+  if (String(req.headers.host || '').toLowerCase() !== EXPECTED_HOST) return null;
+
+  const origin = String(req.headers.origin || '');
+  const referer = String(req.headers.referer || '');
+  const claimedOrigin = String(url.searchParams.get('origin') || '');
+  // Browsers attach Origin and/or Referer to the app's iframe navigation and
+  // form POST.  If present they must be an ephemeral localhost Web Shell origin.
+  // Non-browser callers (installer health check) send neither; they still need
+  // the token below.
+  if ((origin && !loopbackOrigin(origin)) || (referer && !loopbackOrigin(referer))) return null;
+  if (!tokenOk(url)) return null;
+  if (!origin && !referer && claimedOrigin && !loopbackOrigin(claimedOrigin)) return null;
+  // Some WebView requests carry neither Origin nor Referer.  In that case the
+  // authenticated page names its own loopback origin in the query string; it is
+  // validated here so postMessage still never needs a wildcard target.
+  const targetOrigin = loopbackOrigin(origin || referer) || loopbackOrigin(claimedOrigin);
+  return { targetOrigin: targetOrigin };
 }
 
 function loadSkins() {
@@ -62,20 +116,21 @@ function json(res, status, data) {
   res.end(body);
 }
 
-function bridgePage(payload) {
+function bridgePage(payload, targetOrigin) {
   let data = JSON.stringify(payload)
     .replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
+  const target = JSON.stringify(targetOrigin || '');
   return '<!doctype html><html><head><meta charset="utf-8"><title>Qwen Code Skin Vault</title></head>' +
     '<body style="font:13px system-ui;padding:16px;color:#333;background:#f6f6f8">' +
     '<p>Qwen Code Skin Vault — 可以关闭此标签页。</p>' +
-    '<script>(function(){var p=' + data + ';try{if(window.parent&&window.parent!==window)window.parent.postMessage(p,"*");}catch(e){}})();</script>' +
+    '<script>(function(){var p=' + data + ';var t=' + target + ';try{if(t&&window.parent&&window.parent!==window)window.parent.postMessage(p,t);}catch(e){}})();</script>' +
     '</body></html>';
 }
 
-function page(res, payload) {
-  const body = bridgePage(payload);
+function page(res, payload, targetOrigin) {
+  const body = bridgePage(payload, targetOrigin);
   res.writeHead(200, {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
@@ -163,7 +218,7 @@ function decodeBase64Payload(buf) {
   return Buffer.from(text, 'base64');
 }
 
-async function handleImport(req, res, url) {
+async function handleImport(req, res, url, targetOrigin) {
   try {
     let fileName = 'custom.qwskin.zip';
     try { fileName = decodeURIComponent(url.searchParams.get('name') || fileName); } catch (e) { /* keep default */ }
@@ -178,42 +233,28 @@ async function handleImport(req, res, url) {
     if (replaced) skins[oldIndex] = theme; else skins.push(theme);
     saveSkins();
     log('import ' + theme.id + ' (' + theme.name + ') ' + raw.length + 'B replaced=' + replaced);
-    page(res, { ns: NS, type: 'imported', id: theme.id, name: theme.name, replaced: replaced, skins: skins });
+    page(res, { ns: NS, type: 'imported', id: theme.id, name: theme.name, replaced: replaced, skins: skins }, targetOrigin);
   } catch (err) {
     log('import error: ' + (err && err.stack || err));
-    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) });
-  }
-}
-
-function handleDelete(url, res) {
-  try {
-    const id = url.searchParams.get('id') || '';
-    if (id.indexOf('diy-') !== 0) throw new Error('只能删除 DIY 自定义皮肤');
-    const before = skins.length;
-    skins = skins.filter(function (t) { return t.id !== id; });
-    if (skins.length === before) throw new Error('没有找到这个自定义皮肤');
-    saveSkins();
-    log('delete ' + id);
-    page(res, { ns: NS, type: 'deleted', id: id, skins: skins });
-  } catch (err) {
-    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) });
+    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) }, targetOrigin);
   }
 }
 
 const server = http.createServer(function (req, res) {
   const url = new URL(req.url, 'http://' + HOST + ':' + PORT);
+  const access = authorize(req, url);
+  if (!access) {
+    return json(res, 403, { ok: false, error: 'forbidden' });
+  }
   if (req.method === 'GET' && url.pathname === '/ping') {
-    return json(res, 200, { ok: true, ns: NS, count: skins.length, port: PORT });
+    return json(res, 200, { ok: true, ns: NS, count: skins.length, port: PORT, auth: true });
   }
   if (req.method === 'GET' && url.pathname === '/boot') {
-    return page(res, { ns: NS, type: 'boot', skins: skins });
+    return page(res, { ns: NS, type: 'boot', skins: skins }, access.targetOrigin);
   }
   if (req.method === 'POST' && url.pathname === '/import') {
-    handleImport(req, res, url);
+    handleImport(req, res, url, access.targetOrigin);
     return;
-  }
-  if (req.method === 'GET' && url.pathname === '/delete') {
-    return handleDelete(url, res);
   }
   if (req.method === 'GET' && url.pathname === '/') {
     const body = '<!doctype html><meta charset="utf-8"><title>Qwen Code Skin Vault</title>' +

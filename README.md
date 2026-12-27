@@ -14,7 +14,7 @@
 - `Ctrl + Shift + 0` 是千问插件原快捷键，在 Qwen Code 的 WebView2 里会被浏览器截走，所以这边不承诺该键；请用面板里的「切回原版外观」按钮。
 - **隐藏界面（专注模式）**：展开面板底部的「动效与视觉精调」→ 勾选「隐藏界面（专注模式）」（或随时按 `Ctrl + Shift + H`）。会隐藏 Qwen Code 主界面，只留下壁纸、落瓣、右下角「皮肤」按钮和底部提示。底部提示里的「显示 UI」按钮，或再按一次 `Ctrl + Shift + H`，即可恢复。这个设置只在千问大小姐皮肤面板中，**不修改 Qwen Code 原生设置页**。
 - **隐藏右下角「皮肤」按钮**：同一排开关里的「隐藏右下角『皮肤』按钮」可以把右下角按钮收起来，让壁纸完全无遮挡。收起后左侧图标栏里（设置齿轮的正上方）会出现一个「✿ 皮肤」小图标，点它即可打开换肤面板；按 `Ctrl + Shift + K` 也可以，重新取消勾选即可恢复右下角按钮。偏好会记住。
-- **DIY 自定义皮肤包**：面板顶部「自定义与外部皮肤包（DIY）」现在提供三个入口：`复制 AI 制作提示词`（复制生成 `.qwskin.zip` 的完整提示词，发给千问 / Claude Code / Codex / Antigravity 等任意 AI）、`↑ 导入皮肤包`（选择 `.qwskin.zip` / `.zip` / `.json`）、`粘贴 JSON`（把 AI 输出的皮肤包 JSON 粘贴到展开的文本框，点「解析并预览」或按 `Ctrl+Enter` 导入）。也可以直接把皮肤包文件拖到 DIY 区域，拖入时会出现高亮提示。导入后会自动启用并出现在主题网格中（带 `DIY ·` 角标），重启后仍可使用。自定义皮肤保存在 `%USERPROFILE%\.qwen-code-skin\vault\`；本地仓库在 `127.0.0.1:43177`，由 `install.ps1` 启动并写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\QwenCodeSkinVault` 登录自启。DIY 不可用（服务未启动）时面板会提示「本地皮肤仓库未连接」。
+- **DIY 自定义皮肤包**：面板顶部「自定义与外部皮肤包（DIY）」现在提供三个入口：`复制 AI 制作提示词`（复制生成 `.qwskin.zip` 的完整提示词，发给千问 / Claude Code / Codex / Antigravity 等任意 AI）、`↑ 导入皮肤包`（选择 `.qwskin.zip` / `.zip` / `.json`）、`粘贴 JSON`（把 AI 输出的皮肤包 JSON 粘贴到展开的文本框，点「解析并预览」或按 `Ctrl+Enter` 导入）。也可以直接把皮肤包文件拖到 DIY 区域，拖入时会出现高亮提示。导入后会自动启用并出现在主题网格中（带 `DIY ·` 角标），重启后仍可使用。自定义皮肤保存在 `%USERPROFILE%\.qwen-code-skin\vault\`；本地仓库在 `127.0.0.1:43177`，只接受带安装令牌的 Qwen Code 页面请求。`install.ps1` 会把服务文件复制到 `%USERPROFILE%\.qwen-code-skin\server\` 并从该稳定目录启动，同时写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\QwenCodeSkinVault` 登录自启（所以之后移动下载仓库不影响自启动）。DIY 不可用（服务未启动或令牌失效）时面板会提示「本地皮肤仓库未连接或令牌失效」。
 
 ## 鼠标追踪、动效与可调项（对齐千问插件 v1.1.0）
 
@@ -37,11 +37,14 @@
 | `assets/themes/<id>/` | 每套主题专属的 `wallpaper.jpg`（7 张） |
 | `assets/shared/` | 去重后的立绘共 5 张：`mascot-chibi.png`（Q 版，7 套共用）、`mascot-fullbody.png`、`mascot-fullbody-alt.png`、`intro-porcelain.png`、`intro-velvet.jpg` |
 | `skinPack.js` | 千问原版皮肤包解析 / 验证器（支持 `.qwskin.zip` / `.json`） |
-| `skin-vault.cjs` | 本地 DIY 皮肤仓库（`127.0.0.1:43177`）：导入、删除、跨重启保存自定义皮肤 |
-| `install.ps1` | 生成 index.html / gzip、复制皮肤文件、启动 DIY 皮肤仓库并写入登录自启；`-Restart` 可直接重启 Qwen Code |
-| `uninstall.ps1` | 还原 index.html、删掉皮肤文件与自启动项（自定义皮肤数据保留） |
+| `skin-vault.cjs` | 本地 DIY 皮肤仓库（`127.0.0.1:43177`）：导入、跨重启保存自定义皮肤；校验 Host / Origin / Referer 与安装令牌 |
+| `install.ps1` | 生成 index.html / gzip、复制皮肤文件、生成 vault 令牌和 `vault-config.js`、把 vault 服务装到固定目录并写入登录自启；`-Restart` 优先正常重启，`-Force` 才强杀 |
+| `uninstall.ps1` | 字节级还原 index.html 并重建 gzip，删掉皮肤文件、vault 自启动项和安装时生成的稳定副本（自定义皮肤数据保留） |
+| `html-patch.ps1` | 安装/卸载共用的 HTML 皮肤块插入、移除函数（按行插入，保证字节级可逆） |
+| `test-roundtrip.ps1` | 自动校验：原版 index.html 经安装 → 卸载 → 与原文件 SHA-256 一致，重复安装不漂移 |
+| `test-vault-auth.cjs` | 自动校验：vault 的令牌、Host、Origin、Referer 检查，以及 `/delete` 已移除 |
 | `locate.ps1` | 自动定位 Qwen Code Desktop 的 Web Shell（注册表卸载信息 + 常见安装目录） |
-| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.32.0） |
+| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.32.0，CRLF 换行），用作往返自检参考 |
 | `validate.cjs` | 零依赖静态校验：JS 语法、CSS 括号、7 套主题素材引用、孤立素材 / 重复素材 / BOM 检查 |
 | `build.ps1` | 一键校验 → 可选安装 → 重建工作区根目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
 
@@ -59,7 +62,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AppRoot "D:\Apps\Qwen Code Desktop\runtime\qwen-code\lib\web-shell" -Restart
 ```
 
-安装脚本是幂等的：它会先从 index.html 里清掉旧的 `QWEN_CODE_SKIN_START … END` 块再写入，不会叠很多层。`install.ps1` 还会用 Qwen Code 自带的 Node 启动 `skin-vault.cjs`，并在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `QwenCodeSkinVault` 登录自启。装完完全退出并重新打开 Qwen Code Desktop 即可（`-Restart` 会自动做）。
+安装脚本是幂等的：它先从 index.html 里清掉旧的 `QWEN_CODE_SKIN_START … END` 块，再在 `</head>` 所在行的行首写入新的块；原始字节（包括 `</head>` 前的两个空格缩进）保持不变，因此卸载可把 index.html 按字节还原（gzip 会重新压缩，只保证解压后内容一致）。
+
+`install.ps1` 会把 `skin-vault.cjs` 和 `skinPack.js` 复制到 `%USERPROFILE%\.qwen-code-skin\server\`，用 Qwen Code 自带的 Node 从该稳定目录启动，并在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `QwenCodeSkinVault` 登录自启。同时它生成（或沿用）`%USERPROFILE%\.qwen-code-skin\vault-token`，把带令牌的 `vault-config.js` 写入 Web Shell。**装完后移动或删除下载仓库都不会影响自启动。**
+
+`-Restart` 会先请求 Qwen Code Desktop 正常退出并等待 10 秒；如果它仍未退出，默认不强杀，而是提示你手动完全退出后重开。要自动强杀旧进程请用 `-Restart -Force`（从旧版强杀行为迁移时可能用到）。装完手动完全退出并重新打开 Qwen Code Desktop 也可以。
 
 > **Qwen Code 更新后，官方会覆盖 `runtime\qwen-code\lib\web-shell\index.html`，皮肤入口会丢。** 再跑一遍 `install.ps1 -Restart` 就行；大版本如果改了前端类名，样式可能需要跟着调。
 
@@ -76,11 +83,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Install
 
 # 校验 + 安装 + 重启 Qwen Code + 打包
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart
+# 如果 Qwen Code Desktop 10 秒内没正常退出，需要自动强杀旧进程时：
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 ```
 
 也可以只跑 `node validate.cjs`。它会检查 `themes.js` 里 7 套主题的 `wallpaperImage / introImage / mascotImage / mascotFull`
 是否都存在、是否还有没被引用的素材、是否有内容重复的素材，以及 PowerShell 脚本是否带 UTF-8 BOM。
 `build.ps1` 优先使用 Qwen Code Desktop 自带的 Node，找不到时回退到 PATH 里的 `node`。
+`build.ps1` 在安装前还会自动运行 `test-roundtrip.ps1`（HTML 注入/卸载字节级往返）和 `test-vault-auth.cjs`（vault 令牌与来源校验）；任何一步失败都不会继续安装。
 
 ## 卸载
 
@@ -88,11 +98,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart
 powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
 
-然后退出并重新打开 Qwen Code Desktop。卸载会恢复官方 index.html（和 gzip 副本），删除 `assets\qwen-skin`。同样会自动查找安装目录；非标准位置可附加 `-AppRoot "…\runtime\qwen-code\lib\web-shell"`。
+然后退出并重新打开 Qwen Code Desktop。卸载会按字节还原官方 index.html（并重建 gzip 副本），删除 `assets\qwen-skin`、`%USERPROFILE%\.qwen-code-skin\server\`、`vault-launcher.vbs`、`vault-token` 及自启动项；`vault\` 里的自定义皮肤数据保留。同样会自动查找安装目录；非标准位置可附加 `-AppRoot "…\runtime\qwen-code\lib\web-shell"`。
 
 ## 实现方式
 
-- `install.ps1` 在 `index.html` 的 `</head>` 前添加皮肤入口（`qwen-skin.css`、`themes.js`、`qwen-skin-ambient.js`、`skinPack.js`、`qwen-skin.js`），并把 `assets\qwen-skin\` 整棵复制进 Web Shell（`themes/<id>/wallpaper.jpg` 与 `shared/*`）；**不碰 Qwen Code 的 JS 业务代码**。服务器优先发 `index.html.gz`，所以脚本每次都同步重新压缩。同时启动本地 DIY 皮肤仓库并注册登录自启。
+- `install.ps1` 在 `index.html` 的 `</head>` 行前（行首）整行添加皮肤入口（`qwen-skin.css`、`themes.js`、`qwen-skin-ambient.js`、`skinPack.js`、`qwen-skin.js`，以及运行时生成的 `vault-config.js`），并把 `assets\qwen-skin\` 整棵复制进 Web Shell（`themes/<id>/wallpaper.jpg` 与 `shared/*`）；**不碰 Qwen Code 的 JS 业务代码**。服务器优先发 `index.html.gz`，所以脚本每次都同步重新压缩。同时把 vault 服务复制到稳定目录并启动、生成访问令牌和登录自启。
+- vault 的所有接口都要求 `?token=<64 位十六进制>`；服务只监听 `127.0.0.1:43177`，还会检查 `Host`，并要求请求里的 `Origin`/`Referer`（若有）必须是本机 `http://127.0.0.1:<port>` 或 `localhost` 页面。少数 WebView 请求不带这两个头时，页面会把自身 loopback origin 放在 `origin` 查询参数中，服务端校验后才用于 `postMessage` 目标（不再使用 `"*"` 通配）。原先未使用的 GET `/delete` 已移除。
 - CSS 全部 scope 在 `html.qwen-skinned` 下；关掉皮肤时只移除这一个 class，官方外观原样恢复。
 - 持久化用 Cookie（localhost Cookie 不区分端口）而不是 localStorage（每个随机端口一份），并用 localStorage 兜底。
 - 兼容浅色 / 深色两套主题 palette；7 套里「云间茶会」「墨韵宣纸」为 light。

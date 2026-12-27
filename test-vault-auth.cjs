@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/* Starts skin-vault.cjs on a random loopback port with isolated temp storage
+ * and verifies token / Host / Origin / Referer checks plus removal of the old
+ * state-changing GET /delete endpoint.  No network access beyond 127.0.0.1. */
+'use strict';
+
+const http = require('node:http');
+const net = require('node:net');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+
+const TOKEN = crypto.randomBytes(32).toString('hex');
+const WRONG_TOKEN = crypto.randomBytes(32).toString('hex');
+const GOOD_ORIGIN = 'http://127.0.0.1:65000';
+
+function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+function freePort() {
+  return new Promise(function (resolve, reject) {
+    const s = net.createServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', function () {
+      const port = s.address().port;
+      s.close(function () { resolve(port); });
+    });
+  });
+}
+
+function request(port, options) {
+  const opt = options || {};
+  return new Promise(function (resolve, reject) {
+    const headers = Object.assign({ Host: '127.0.0.1:' + port, Connection: 'close' }, opt.headers || {});
+    const body = opt.body;
+    if (body !== undefined) headers['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request({
+      host: '127.0.0.1', port: port, path: opt.path || '/', method: opt.method || 'GET', headers: headers
+    }, function (res) {
+      const chunks = [];
+      res.on('data', function (chunk) { chunks.push(chunk); });
+      res.on('end', function () {
+        resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') });
+      });
+    });
+    req.setTimeout(4000, function () { req.destroy(new Error('request timeout')); });
+    req.on('error', reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+function expect(name, condition, detail) {
+  if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
+  console.log('  OK  ' + name);
+}
+
+async function main() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qwen-skin-vault-test-'));
+  const tokenFile = path.join(tmp, 'vault-token');
+  fs.writeFileSync(tokenFile, TOKEN, 'utf8');
+  const port = await freePort();
+  const host = '127.0.0.1:' + port;
+  let stderr = '';
+  const child = spawn(process.execPath, [path.join(__dirname, 'skin-vault.cjs')], {
+    env: Object.assign({}, process.env, {
+      QWEN_SKIN_VAULT_PORT: String(port),
+      QWEN_SKIN_VAULT_DIR: path.join(tmp, 'vault'),
+      QWEN_SKIN_VAULT_TOKEN_FILE: tokenFile
+    }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true
+  });
+  child.stderr.on('data', function (chunk) { stderr += chunk.toString('utf8'); });
+  child.stdout.on('data', function () { /* drained */ });
+
+  try {
+    let ready = false;
+    for (let i = 0; i < 60; i++) {
+      if (child.exitCode !== null) throw new Error('vault exited early: ' + stderr);
+      try {
+        const ping = await request(port, { path: '/ping?token=' + TOKEN });
+        if (ping.status === 200) { ready = true; break; }
+      } catch (e) { /* not listening yet */ }
+      await sleep(100);
+    }
+    if (!ready) throw new Error('vault did not become ready: ' + stderr);
+
+    console.log('== vault auth ==');
+    let r = await request(port, { path: '/ping' });
+    expect('ping without token -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/ping?token=' + WRONG_TOKEN });
+    expect('ping with wrong token -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/ping?token=' + TOKEN, headers: { Host: 'evil.example:' + port } });
+    expect('correct token with foreign Host -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/boot?token=' + TOKEN, headers: { Origin: 'http://evil.example' } });
+    expect('foreign Origin on /boot -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/boot?token=' + TOKEN, headers: { Referer: 'http://evil.example/page' } });
+    expect('foreign Referer on /boot -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/delete?id=diy-x&token=' + TOKEN });
+    expect('state-changing GET /delete is gone -> 404', r.status === 404, 'got ' + r.status);
+
+    r = await request(port, {
+      method: 'POST', path: '/import?name=x.qwskin.zip&token=' + TOKEN,
+      headers: { Origin: 'http://evil.example', 'Content-Type': 'text/plain' }, body: 'payload=AAAA'
+    });
+    expect('foreign Origin on /import -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, { path: '/ping?token=' + TOKEN });
+    let pong = null;
+    try { pong = JSON.parse(r.body); } catch (e) { /* checked below */ }
+    expect('authorized ping -> 200 with auth marker', r.status === 200 && pong && pong.ok === true && pong.auth === true && pong.count === 0,
+      'status ' + r.status + ' body ' + r.body.slice(0, 160));
+
+    r = await request(port, { path: '/boot?token=' + TOKEN, headers: { Origin: GOOD_ORIGIN } });
+    expect('authorized /boot -> 200 bridge page', r.status === 200 && r.body.includes('"type":"boot"') && r.body.includes('qwen-code-skin-vault'),
+      'status ' + r.status);
+    expect('bridge postMessage targets the validated app origin', r.body.includes('var t="' + GOOD_ORIGIN + '"') && r.body.includes('postMessage(p,t)'),
+      'missing targeted postMessage');
+
+    r = await request(port, { path: '/boot?token=' + TOKEN, headers: { Referer: GOOD_ORIGIN + '/chat' } });
+    expect('authorized /boot via Referer -> 200 targeted bridge', r.status === 200 && r.body.includes('var t="' + GOOD_ORIGIN + '"') && r.body.includes('postMessage(p,t)'),
+      'status ' + r.status + ' or missing targeted postMessage');
+
+    r = await request(port, { path: '/boot?token=' + TOKEN });
+    expect('token-only /boot never falls back to wildcard postMessage', r.status === 200 && r.body.includes('var t="";') && !r.body.includes('"*"'),
+      'unexpected wildcard target');
+
+    r = await request(port, { path: '/boot?token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN) });
+    expect('token + loopback origin query -> targeted bridge without headers', r.status === 200 && r.body.includes('var t="' + GOOD_ORIGIN + '"') && r.body.includes('postMessage(p,t)'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
+
+    r = await request(port, { path: '/boot?token=' + TOKEN + '&origin=' + encodeURIComponent('http://evil.example') });
+    expect('token + foreign origin query -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, {
+      method: 'POST', path: '/import?name=x.qwskin.zip&token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN),
+      headers: { 'Content-Type': 'text/plain' }, body: 'payload=AAAA'
+    });
+    expect('token + loopback origin query on POST /import -> targeted bridge', r.status === 200 && r.body.includes('var t="' + GOOD_ORIGIN + '"'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
+
+    r = await request(port, {
+      method: 'POST', path: '/import?name=x.qwskin.zip&token=' + TOKEN,
+      headers: { Origin: GOOD_ORIGIN, 'Content-Type': 'text/plain' }, body: 'payload=AAAA'
+    });
+    expect('authorized malformed /import reaches the bridge (not 403)', r.status === 200 && r.body.includes('"ns":"qwen-code-skin-vault"') && r.body.includes('"type":"error"'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 160));
+
+    console.log('\nVault auth checks passed.');
+  } finally {
+    if (child.exitCode === null) {
+      child.kill();
+      await Promise.race([new Promise(function (resolve) { child.once('exit', resolve); }), sleep(2000)]);
+    }
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp cleanup best effort */ }
+  }
+}
+
+main().catch(function (err) {
+  console.error('FAIL ' + (err && err.message || err));
+  process.exitCode = 1;
+});

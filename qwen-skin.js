@@ -44,7 +44,9 @@
     ['introFrequency', '开场播放频次', [['session', '每次启动'], ['daily', '每日首次'], ['always', '每次刷新']]]
   ];
   var ui = { layer: null, dock: null, quick: null, modal: null, dialog: null, closeBtn: null, toggleBtn: null, current: null, mascot: null, intro: null, hideHint: null };
-  var VAULT_ORIGIN = 'http://127.0.0.1:43177';
+  var VAULT_CFG = window.__QWEN_SKIN_VAULT__ || {};
+  var VAULT_ORIGIN = VAULT_CFG.origin || 'http://127.0.0.1:43177';
+  var VAULT_TOKEN = typeof VAULT_CFG.token === 'string' ? VAULT_CFG.token : '';
   var VAULT_NS = 'qwen-code-skin-vault';
   var vaultFrame = null, vaultConnected = false, vaultTimer = 0, importTimer = 0, importPending = false;
 
@@ -903,7 +905,7 @@
   }
 
   function submitImportPack(name, b64) {
-    if (!vaultConnected) { setImportStatus('本地皮肤仓库未连接（请重新运行 install.ps1）', true); return; }
+    if (!vaultConnected) { setImportStatus('本地皮肤仓库未连接或令牌失效（请重新运行 install.ps1）', true); return; }
     var form = document.getElementById('qs-vault-upload-form');
     if (!form) {
       form = document.createElement('form');
@@ -918,7 +920,8 @@
       form._payload = ta;
       document.body.appendChild(form);
     }
-    form.action = VAULT_ORIGIN + '/import?name=' + encodeURIComponent(name);
+    form.action = VAULT_ORIGIN + '/import?name=' + encodeURIComponent(name) +
+      '&token=' + encodeURIComponent(VAULT_TOKEN) + '&origin=' + encodeURIComponent(window.location.origin);
     form._payload.value = b64;
     form.submit();
     importPending = true;
@@ -941,6 +944,7 @@
   }
 
   function onVaultMessage(ev) {
+    if (ev.origin !== VAULT_ORIGIN) return;
     if (!vaultFrame || ev.source !== vaultFrame.contentWindow) return;
     var d = ev.data;
     if (!d || d.ns !== VAULT_NS) return;
@@ -971,11 +975,16 @@
 
   function requestVaultSkins() {
     if (!vaultFrame) return;
+    if (!VAULT_TOKEN) {
+      setImportStatus('本地皮肤仓库未配置访问令牌：请重新运行 install.ps1', true);
+      return;
+    }
     window.clearTimeout(vaultTimer);
     vaultTimer = window.setTimeout(function () {
-      if (!vaultConnected) setImportStatus('本地皮肤仓库未连接：请确认运行过 install.ps1', true);
+      if (!vaultConnected) setImportStatus('本地皮肤仓库未连接或令牌失效：请重新运行 install.ps1', true);
     }, 1800);
-    vaultFrame.src = VAULT_ORIGIN + '/boot?ts=' + Date.now();
+    vaultFrame.src = VAULT_ORIGIN + '/boot?ts=' + Date.now() + '&token=' + encodeURIComponent(VAULT_TOKEN) +
+      '&origin=' + encodeURIComponent(window.location.origin);
   }
 
   function ensureUI() {

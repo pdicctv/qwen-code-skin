@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$Install,
     [switch]$Restart,
+    [switch]$Force,
     [switch]$NoZip
 )
 
@@ -18,20 +19,27 @@ if (-not $node) {
     if ($cmd) { $node = $cmd.Source }
 }
 if (-not (Test-Path -LiteralPath $node)) { throw '没有找到 Node.js，无法运行检查。' }
+$ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 Write-Host '[1/3] 语法检查 + 静态校验'
-foreach ($js in 'qwen-skin.js', 'themes.js', 'qwen-skin-ambient.js', 'skinPack.js', 'skin-vault.cjs') {
+foreach ($js in 'qwen-skin.js', 'themes.js', 'qwen-skin-ambient.js', 'skinPack.js', 'skin-vault.cjs', 'test-vault-auth.cjs') {
     & $node --check (Join-Path $here $js)
     if ($LASTEXITCODE -ne 0) { throw "语法检查失败：$js" }
 }
 & $node (Join-Path $here 'validate.cjs')
 if ($LASTEXITCODE -ne 0) { throw '静态校验失败，未打包。' }
+Write-Host '      HTML 注入/卸载字节级往返自检'
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'test-roundtrip.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'HTML 往返自检失败，未安装。' }
+Write-Host '      vault 令牌 / Host / Origin 自检'
+& $node (Join-Path $here 'test-vault-auth.cjs')
+if ($LASTEXITCODE -ne 0) { throw 'vault 鉴权自检失败，未安装。' }
 
 if ($Install -or $Restart) {
     Write-Host '[2/3] 安装到 Qwen Code Web Shell'
-    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'install.ps1'))
     if ($Restart) { $a += '-Restart' }
+    if ($Force) { $a += '-Force' }
     & $ps @a
     if ($LASTEXITCODE -ne 0) { throw 'install.ps1 执行失败。' }
 } else {
