@@ -18,7 +18,7 @@ if (-not $node) {
     $cmd = Get-Command node -ErrorAction SilentlyContinue
     if ($cmd) { $node = $cmd.Source }
 }
-if (-not (Test-Path -LiteralPath $node)) { throw '没有找到 Node.js，无法运行检查。' }
+if (-not $node -or -not (Test-Path -LiteralPath $node)) { throw '没有找到 Node.js，无法运行检查。' }
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 Write-Host '[1/3] 语法检查 + 静态校验'

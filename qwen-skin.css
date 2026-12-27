@@ -384,6 +384,11 @@ html.qwen-skinned [class*="_appChatEmpty_"] [class*="_chatPane_"] {
   background: radial-gradient(58% 46% at 50% 47%, color-mix(in srgb, var(--ty-background-base) 38%, transparent) 0%, transparent 100%) !important;
 }
 
+/* ---------- user message bubble: adjustable dialog transparency ---------- */
+html.qwen-skinned [data-web-shell-user-bubble] {
+  background: color-mix(in srgb, var(--ty-background-user-query) var(--qs-message-opacity, 80%), transparent) !important;
+}
+
 /* ---------- composer glass card ---------------------------------------- */
 html.qwen-skinned [class*="_content_yo0jd_45"] {
   background:
@@ -446,9 +451,9 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 /* ---------- skin dock + picker ----------------------------------------- */
 #qwen-skin-dock {
   position: fixed;
-  right: 22px;
+  left: 66px;
   bottom: 22px;
-  z-index: 2147482000;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -547,6 +552,18 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 #qwen-skin-modal .qs-theme-name .qs-check { display: none; color: var(--ty-text-theme, #ffa7bf); font-size: 12px; font-weight: 600; white-space: nowrap; }
 #qwen-skin-modal .qs-theme-card[aria-pressed="true"] .qs-check { display: inline; }
 #qwen-skin-modal .qs-theme-sub { font-size: 11px; color: var(--ty-text-caption, #ab92a6); letter-spacing: .02em; }
+#qwen-skin-modal .qs-theme-item { position: relative; display: flex; min-width: 0; }
+#qwen-skin-modal .qs-theme-item .qs-theme-card { flex: 1; width: 100%; min-width: 0; }
+#qwen-skin-modal .qs-theme-delete {
+  position: absolute; z-index: 2; top: 8px; left: 8px;
+  appearance: none; cursor: pointer; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: rgba(12, 8, 20, .62); color: #fff;
+  font: 600 10px/1.4 "Microsoft YaHei UI", "Segoe UI", sans-serif; letter-spacing: .04em;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+#qwen-skin-modal .qs-theme-delete:hover { color: #ffd4d4; border-color: rgba(255,155,155,.8); background: rgba(80, 20, 28, .82); }
+#qwen-skin-modal .qs-theme-delete:focus-visible { outline: 2px solid var(--ty-text-theme, #ffa7bf); outline-offset: 2px; }
 #qwen-skin-modal .qs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; border-top: 1px solid var(--ty-line-capsule, rgba(185,180,255,.2)); }
 #qwen-skin-modal .qs-hint { color: var(--ty-text-caption, #ab92a6); font-size: 11px; line-height: 1.70; }
 #qwen-skin-modal .qs-hint kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--ty-line-border, rgba(245,143,171,.24)); border-radius: 5px; background: color-mix(in srgb, var(--ty-background-capsule, #2c1e3b) 65%, transparent); color: var(--ty-text-secondary, #dcc6d4); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; }
@@ -598,6 +615,11 @@ html[data-qs-radius="sharp"] #qwen-skin-dock { border-radius: 8px; }
 }
 #qwen-skin-modal .qs-toggle:hover { border-color: var(--ty-text-theme, #ffa7bf); color: var(--ty-text-primary); }
 #qwen-skin-modal .qs-toggle input { accent-color: var(--ty-color-primary, #f58fab); width: 14px; height: 14px; margin: 0; flex: 0 0 auto; }
+#qwen-skin-modal .qs-toggle-key {
+  margin-left: auto; padding: 1px 5px; white-space: nowrap;
+  border: 1px solid var(--ty-line-border, rgba(245,143,171,.24)); border-radius: 5px;
+  color: var(--ty-text-caption, #ab92a6); font: 600 9px/1.4 ui-monospace, Menlo, Consolas, monospace;
+}
 #qwen-skin-modal .qs-sliders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 20px; margin-top: 12px; }
 #qwen-skin-modal .qs-slider { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #qwen-skin-modal .qs-slider-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ty-text-secondary, #dcc6d4); }
@@ -824,7 +846,7 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
   #qwen-skin-intro .qs-intro-brand-pill { display: none; }
 }
 @media (max-width: 520px) {
-  #qwen-skin-dock { right: 12px; bottom: 14px; padding-right: 11px; }
+  #qwen-skin-dock { left: 62px; bottom: 14px; padding-right: 11px; }
   #qwen-skin-dock .qs-dock-label { display: none; }
   #qwen-skin-modal .qs-theme-grid { grid-template-columns: 1fr; }
   #qwen-skin-modal .qs-toggles, #qwen-skin-modal .qs-sliders { grid-template-columns: 1fr; }
@@ -941,13 +963,15 @@ html.qwen-skinned.qs-hide-ui #root { display: none !important; }
   #qwen-skin-intro .qs-intro-title { white-space: normal; }
 }
 
-/* right-bottom dock can be hidden from the studio */
-html.qwen-skinned.qs-hide-dock #qwen-skin-dock { display: none !important; }
+/* the dock can be hidden from the studio; the preference survives switching
+ * back to the official look (only the skin styling is disabled then) */
+html.qs-hide-dock #qwen-skin-dock { display: none !important; }
 
-/* ...when the dock is hidden, an icon slot in the left rail (above settings) replaces it */
+/* ...when the dock is hidden, a plum-blossom icon in the left rail (above
+ * settings) replaces it, in both skinned and original appearance */
 #qwen-skin-quick {
   position: fixed; left: 6px; bottom: 143px; width: 44px; height: 42px;
-  z-index: 2147482050; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   margin: 0; padding: 0; border: 1px solid transparent; border-radius: 11px; background: transparent;
   color: var(--ty-text-secondary, #d9c8e8);
   font: 600 9.5px/1 "Microsoft YaHei UI", "Segoe UI", sans-serif; letter-spacing: .04em;
@@ -961,7 +985,7 @@ html.qwen-skinned.qs-hide-dock #qwen-skin-dock { display: none !important; }
 }
 #qwen-skin-quick:focus-visible { outline: 2px solid var(--ty-text-theme, #ffa7bf); outline-offset: 1px; }
 #qwen-skin-quick .qs-quick-mark { color: var(--ty-text-theme, #ffa7bf); font-size: 16px; line-height: 1; }
-html.qwen-skinned.qs-hide-dock #qwen-skin-quick { display: flex; }
+html.qs-hide-dock #qwen-skin-quick { display: flex; }
 
 /* ---------- DIY studio: copy prompt / paste JSON / drag & drop ---------- */
 #qwen-skin-modal .qs-diy {

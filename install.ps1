@@ -190,4 +190,4 @@ if ($Restart) {
 } else {
     Write-Host '[5/5] 安装完成。请完全退出并重新打开 Qwen Code Desktop。'
 }
-Write-Host '用法：点右下角“皮肤”按钮，或按 Ctrl+Shift+K 打开换肤面板；Esc 关闭；面板里可切回原版外观。'
+Write-Host '用法：点左下角“皮肤”按钮，或按 Ctrl+Shift+K 打开换肤面板；Esc 关闭；面板里可切回原版外观。'

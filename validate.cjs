@@ -76,6 +76,46 @@ for (const [h, files] of byHash) if (files.length > 1) bad('duplicate asset cont
 ok('asset files ' + assetFiles.length + ', unique contents ' + byHash.size + ', ' + (assetBytes / 1048576).toFixed(2) + ' MiB');
 ok('themes ' + themes.length + ': ' + [...ids].join(', '));
 
+console.log('== token engine ==');
+try {
+  require(path.join(root, 'skinPack.js'));
+  const engine = globalThis.__QWEN_SKIN_TOKEN_ENGINE__;
+  if (!engine || !engine.colorUtils || typeof engine.computeContrast !== 'function') {
+    bad('skinPack.js did not define __QWEN_SKIN_TOKEN_ENGINE__');
+  } else {
+    const cu = engine.colorUtils;
+    const c = engine.computeContrast({
+      tokens: {
+        '--ty-theme-primary': '#ffffff',
+        '--ty-color-primary': '#ffffff',
+        '--ty-background-base': '#000000',
+        '--ty-background-card': '#000000',
+        '--ty-text-primary': '#ffffff',
+        '--ty-text-secondary': '#ffffff'
+      },
+      defaults: { surfaceOpacity: 0.82 }
+    }, { surfaceOpacity: 0.82 });
+    const close = (a, b, tol) => Math.abs(a - b) < tol;
+    if (!close(c.primary, 21, 0.01) || !close(c.secondary, 21, 0.01) || !(c.button > 18 && c.button < 18.5)) {
+      bad('contrast engine returned unexpected scores: ' + JSON.stringify(c));
+    } else {
+      ok('contrast engine white-on-black -> ' + JSON.stringify(c));
+    }
+    if (cu.mix('#ffffff', '#000000', 0.5) !== '#808080') {
+      bad('colorUtils.mix weight semantics broken: ' + cu.mix('#ffffff', '#000000', 0.5));
+    } else {
+      ok('colorUtils.mix weight semantics');
+    }
+    if (cu.pickInverseText('#ffffff') !== '#101426' || cu.pickInverseText('#000000') !== '#ffffff') {
+      bad('colorUtils.pickInverseText broken');
+    } else {
+      ok('colorUtils.pickInverseText');
+    }
+  }
+} catch (e) {
+  bad('token engine check threw: ' + e.message);
+}
+
 console.log('== distribution ==');
 const extra = ['README.md', 'install.ps1', 'uninstall.ps1', 'locate.ps1', 'build.ps1', 'validate.cjs', 'html-patch.ps1', 'test-roundtrip.ps1', 'test-vault-auth.cjs', 'app-backup/index.html', 'skin-vault.cjs'];
 for (const f of extra) if (!fs.existsSync(path.join(root, f))) bad('missing ' + f);

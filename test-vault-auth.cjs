@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Starts skin-vault.cjs on a random loopback port with isolated temp storage
- * and verifies token / Host / Origin / Referer checks plus removal of the old
- * state-changing GET /delete endpoint.  No network access beyond 127.0.0.1. */
+ * and verifies token / Host / Origin / Referer checks, the authenticated
+ * POST /delete round trip, and that the old state-changing GET /delete stays
+ * 404.  No network access beyond 127.0.0.1. */
 'use strict';
 
 const http = require('node:http');
@@ -146,11 +147,74 @@ async function main() {
       'status ' + r.status + ' body ' + r.body.slice(0, 200));
 
     r = await request(port, {
+      method: 'POST', path: '/import?name=x.qwskin.zip&token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN),
+      headers: { Origin: 'null', 'Content-Type': 'text/plain' }, body: 'payload=AAAA'
+    });
+    expect('Origin: null form POST (no-referrer page) -> loopback-targeted bridge', r.status === 200 && r.body.includes('"type":"error"') && r.body.includes('var t="' + GOOD_ORIGIN + '"'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
+
+    r = await request(port, {
       method: 'POST', path: '/import?name=x.qwskin.zip&token=' + TOKEN,
       headers: { Origin: GOOD_ORIGIN, 'Content-Type': 'text/plain' }, body: 'payload=AAAA'
     });
     expect('authorized malformed /import reaches the bridge (not 403)', r.status === 200 && r.body.includes('"ns":"qwen-code-skin-vault"') && r.body.includes('"type":"error"'),
       'status ' + r.status + ' body ' + r.body.slice(0, 160));
+
+    console.log('\n== DIY import -> delete round trip ==');
+    const manifest = JSON.stringify({
+      schemaVersion: 1,
+      id: 'vault-delete-probe',
+      name: 'Vault Delete Probe',
+      baseGround: 'dark',
+      tokens: {
+        '--ty-theme-primary': '#ffcc66',
+        '--ty-background-base': '#101010',
+        '--ty-background-card': '#181818',
+        '--ty-text-primary': '#ffffff',
+        '--ty-text-secondary': '#dddddd'
+      },
+      defaults: { surfaceOpacity: 0.8, wpOpacity: 0.9, radiusStyle: 'sharp', particles: false }
+    });
+    r = await request(port, {
+      method: 'POST', path: '/import?name=vault-delete-probe.json&token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN),
+      headers: { Origin: 'null', 'Content-Type': 'text/plain' },
+      body: 'payload=' + Buffer.from(manifest, 'utf8').toString('base64')
+    });
+    expect('valid import -> imported bridge message', r.status === 200 && r.body.includes('"type":"imported"') && r.body.includes('"id":"diy-vault-delete-probe"'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
+    expect('imported theme carries defaults from the pack', r.body.includes('"defaults":{') && r.body.includes('"radiusStyle":"sharp"') && r.body.includes('"wpOpacity":0.9'),
+      'defaults missing from vault theme');
+
+    r = await request(port, { path: '/ping?token=' + TOKEN });
+    pong = JSON.parse(r.body);
+    expect('ping after import counts 1 skin', pong.count === 1, 'count ' + pong.count);
+
+    r = await request(port, { method: 'POST', path: '/delete?id=diy-vault-delete-probe', headers: { Origin: GOOD_ORIGIN }, body: '' });
+    expect('delete without token -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, {
+      method: 'POST', path: '/delete?id=diy-vault-delete-probe&token=' + TOKEN,
+      headers: { Origin: 'http://evil.example' }, body: ''
+    });
+    expect('delete with foreign Origin -> 403', r.status === 403, 'got ' + r.status);
+
+    r = await request(port, {
+      method: 'POST', path: '/delete?id=diy-vault-delete-probe&token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN),
+      headers: { Origin: 'null', 'Content-Type': 'text/plain' }, body: ''
+    });
+    expect('authorized POST /delete -> deleted bridge message', r.status === 200 && r.body.includes('"type":"deleted"') && r.body.includes('"skins":[]'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
+
+    r = await request(port, { path: '/ping?token=' + TOKEN });
+    pong = JSON.parse(r.body);
+    expect('ping after delete counts 0 skins', pong.count === 0, 'count ' + pong.count);
+
+    r = await request(port, {
+      method: 'POST', path: '/delete?id=diy-vault-delete-probe&token=' + TOKEN + '&origin=' + encodeURIComponent(GOOD_ORIGIN),
+      headers: { Origin: 'null', 'Content-Type': 'text/plain' }, body: ''
+    });
+    expect('deleting a missing id -> error bridge message', r.status === 200 && r.body.includes('"type":"error"') && r.body.includes('"action":"delete"'),
+      'status ' + r.status + ' body ' + r.body.slice(0, 200));
 
     console.log('\nVault auth checks passed.');
   } finally {

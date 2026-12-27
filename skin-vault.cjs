@@ -71,7 +71,12 @@ function authorize(req, url) {
   // Host check blocks DNS rebinding and requests addressed to another name.
   if (String(req.headers.host || '').toLowerCase() !== EXPECTED_HOST) return null;
 
-  const origin = String(req.headers.origin || '');
+  const rawOrigin = String(req.headers.origin || '');
+  // Chromium serialises `Origin: null` on cross-origin form POSTs when the
+  // document has Referrer-Policy: no-referrer (Qwen Code Web Shell sends it).
+  // Treat that like an absent Origin: the per-install token, Host check and
+  // the loopback `origin` query parameter below still gate the request.
+  const origin = rawOrigin === 'null' ? '' : rawOrigin;
   const referer = String(req.headers.referer || '');
   const claimedOrigin = String(url.searchParams.get('origin') || '');
   // Browsers attach Origin and/or Referer to the app's iframe navigation and
@@ -196,6 +201,7 @@ async function themeFromPack(result, fileName) {
     kicker: introInfo.kicker || ('DIY · ' + (m.name || '自定义皮肤')),
     tagline: introInfo.line || m.description || m.subtitle || '',
     tokens: m.tokens || {},
+    defaults: m.defaults || {},
     intro: introInfo,
     particle: m.particleTheme || {},
     accentPresets: m.accentPresets || [],
@@ -236,7 +242,25 @@ async function handleImport(req, res, url, targetOrigin) {
     page(res, { ns: NS, type: 'imported', id: theme.id, name: theme.name, replaced: replaced, skins: skins }, targetOrigin);
   } catch (err) {
     log('import error: ' + (err && err.stack || err));
-    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) }, targetOrigin);
+    page(res, { ns: NS, type: 'error', action: 'import', message: String(err && err.message || err) }, targetOrigin);
+  }
+}
+
+async function handleDelete(req, res, url, targetOrigin) {
+  try {
+    // Drain (and bound) the form body so keep-alive connections stay clean.
+    await readBody(req, 64 * 1024);
+    const id = String(url.searchParams.get('id') || '');
+    if (!/^diy-[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('无效的自定义皮肤 ID');
+    const idx = skins.findIndex(function (t) { return t.id === id; });
+    if (idx < 0) throw new Error('未找到该自定义皮肤');
+    const removed = skins.splice(idx, 1)[0];
+    saveSkins();
+    log('delete ' + id + ' (' + (removed && removed.name || '') + ')');
+    page(res, { ns: NS, type: 'deleted', id: id, name: removed && removed.name || '', skins: skins }, targetOrigin);
+  } catch (err) {
+    log('delete error: ' + (err && err.stack || err));
+    page(res, { ns: NS, type: 'error', action: 'delete', message: String(err && err.message || err) }, targetOrigin);
   }
 }
 
@@ -254,6 +278,10 @@ const server = http.createServer(function (req, res) {
   }
   if (req.method === 'POST' && url.pathname === '/import') {
     handleImport(req, res, url, access.targetOrigin);
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/delete') {
+    handleDelete(req, res, url, access.targetOrigin);
     return;
   }
   if (req.method === 'GET' && url.pathname === '/') {

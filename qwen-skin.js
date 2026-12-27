@@ -10,30 +10,50 @@
   var THEME_KEY = 'qwen-code-skin.theme';
   var ENABLED_KEY = 'qwen-code-skin.enabled';
   var PREF_KEY = 'qwen-code-skin.prefs';
-  var DEFAULT_THEME = 'sakura-twilight';
+  var DEFAULT_THEME = 'velvet-veil';
   var ASSET_ROOT = '/assets/qwen-skin/';
   var root = document.documentElement;
 
   var state = { themeId: DEFAULT_THEME, enabled: true };
+  var appliedTokenKeys = [];
   var DEFAULT_PREFS = {
-    wpOpacity: 100, wpBlur: 0, surfaceOpacity: 80, scrimOpacity: 100, wpPosX: 32,
+    wpOpacity: 100, wpBlur: 0, surfaceOpacity: 80, bubbleOpacity: 80, scrimOpacity: 100, wpPosX: 32,
     radiusStyle: 'soft', mascotMode: 'none', mascotOpacity: 90,
     particlesEnabled: true, clickEffects: true, parallaxEnabled: true,
     introEnabled: true, introFrequency: 'session', hideUI: false, hideDock: false
   };
   var prefs = Object.assign({}, DEFAULT_PREFS);
+  var prefSaveTimer = 0;
+  function savePrefsNow() {
+    if (prefSaveTimer) { window.clearTimeout(prefSaveTimer); prefSaveTimer = 0; }
+    writeStorage(PREF_KEY, JSON.stringify(prefs));
+  }
+  function savePrefsSoon() {
+    if (prefSaveTimer) return;
+    prefSaveTimer = window.setTimeout(function () {
+      prefSaveTimer = 0;
+      writeStorage(PREF_KEY, JSON.stringify(prefs));
+    }, 180);
+  }
+  function flushPrefsSave() {
+    if (!prefSaveTimer) return;
+    window.clearTimeout(prefSaveTimer);
+    prefSaveTimer = 0;
+    writeStorage(PREF_KEY, JSON.stringify(prefs));
+  }
   var PREF_TOGGLES = [
     ['clickEffects', '点击鼠标特效'],
     ['particlesEnabled', '背景粒子与鼠标光轨'],
     ['parallaxEnabled', '2.5D 视差与呼吸活感'],
     ['introEnabled', '启动全屏开场动画'],
-    ['hideUI', '隐藏界面（专注模式）'],
-    ['hideDock', '隐藏右下角「皮肤」按钮']
+    ['hideUI', '隐藏界面（专注模式）<kbd class="qs-toggle-key">Ctrl+Shift+H</kbd>'],
+    ['hideDock', '隐藏左下角「皮肤」按钮']
   ];
   var PREF_SLIDERS = [
     ['wpOpacity', '壁纸显示透明度', 10, 100, 1, '%'],
     ['wpBlur', '壁纸景深模糊', 0, 14, 1, ' px'],
     ['surfaceOpacity', '侧栏与输入框毛玻璃不透明度', 45, 98, 1, '%'],
+    ['bubbleOpacity', '对话框透明度', 10, 100, 1, '%'],
     ['scrimOpacity', '居中阅读保护柔雾', 0, 100, 1, '%'],
     ['wpPosX', '壁纸横向构图对齐', 20, 100, 1, '%'],
     ['mascotOpacity', '挂件透明度', 20, 100, 1, '%']
@@ -187,12 +207,13 @@
     ready: false, canvas: null, ctx: null, w: 0, h: 0, dpr: 1,
     nx: 0, ny: 0, sx: 0, sy: 0, x: -9999, y: -9999,
     trail: [], sparks: [], rings: [], raf: 0, last: 0,
-    colors: ['#ffffff'], accent: '#ffffff', type: 'stardust', ground: 'dark', sprites: {}
+    colors: ['#ffffff'], accent: '#ffffff', type: 'stardust', ground: 'dark', sprites: {}, fxDirty: false
   };
   var ambientReady = false;
 
+  var reducedMotionQuery = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')) || null;
   function prefersReducedMotion() {
-    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    return !!(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
   function rgbaFromHex(hex, alpha) {
@@ -235,6 +256,7 @@
     motion.canvas.width = Math.round(motion.w * motion.dpr);
     motion.canvas.height = Math.round(motion.h * motion.dpr);
     motion.ctx.setTransform(motion.dpr, 0, 0, motion.dpr, 0, 0);
+    motion.fxDirty = false;
   }
 
   function motionWake() {
@@ -254,6 +276,7 @@
       motion.ctx.setTransform(1, 0, 0, 1, 0, 0);
       motion.ctx.clearRect(0, 0, motion.canvas.width, motion.canvas.height);
     }
+    motion.fxDirty = false;
   }
 
   function motionMove(e) {
@@ -390,47 +413,56 @@
       root.style.setProperty('--qs-py', '0');
     }
 
-    var ctx = motion.ctx;
-    ctx.setTransform(motion.dpr, 0, 0, motion.dpr, 0, 0);
-    ctx.clearRect(0, 0, motion.w, motion.h);
-    ctx.globalCompositeOperation = motion.ground === 'dark' ? 'lighter' : 'source-over';
+    // Only touch/clear the full-window FX canvas when it actually has (or had)
+    // particles on it.  Pure parallax easing no longer clears a 2x-DPR canvas every frame.
+    if (motion.fxDirty || motion.trail.length > 0 || motion.sparks.length > 0 || motion.rings.length > 0) {
+      var ctx = motion.ctx;
+      ctx.setTransform(motion.dpr, 0, 0, motion.dpr, 0, 0);
+      if (motion.fxDirty) {
+        ctx.clearRect(0, 0, motion.w, motion.h);
+        motion.fxDirty = false;
+      }
+      ctx.globalCompositeOperation = motion.ground === 'dark' ? 'lighter' : 'source-over';
 
-    var i, p, kk;
-    for (i = motion.trail.length - 1; i >= 0; i--) {
-      p = motion.trail[i]; p.life -= dt;
-      if (p.life <= 0) { motion.trail.splice(i, 1); continue; }
-      p.vx *= Math.pow(.9, dt * 60);
-      p.vy = p.vy * Math.pow(.9, dt * 60) + 12 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-      busy = true;
-      kk = p.life / p.max;
-      drawMotionParticle(ctx, p, kk, false);
+      var drew = false;
+      var i, p, kk;
+      for (i = motion.trail.length - 1; i >= 0; i--) {
+        p = motion.trail[i]; p.life -= dt;
+        if (p.life <= 0) { motion.trail.splice(i, 1); continue; }
+        p.vx *= Math.pow(.9, dt * 60);
+        p.vy = p.vy * Math.pow(.9, dt * 60) + 12 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        busy = true; drew = true;
+        kk = p.life / p.max;
+        drawMotionParticle(ctx, p, kk, false);
+      }
+      for (i = motion.sparks.length - 1; i >= 0; i--) {
+        p = motion.sparks[i]; p.life -= dt;
+        if (p.life <= 0) { motion.sparks.splice(i, 1); continue; }
+        p.vx *= Math.pow(.93, dt * 60);
+        p.vy = p.vy * Math.pow(.93, dt * 60) + 32 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        busy = true; drew = true;
+        kk = p.life / p.max;
+        drawMotionParticle(ctx, p, kk, true);
+      }
+      for (i = motion.rings.length - 1; i >= 0; i--) {
+        p = motion.rings[i]; p.t += dt;
+        kk = p.t / p.life;
+        if (kk >= 1) { motion.rings.splice(i, 1); continue; }
+        busy = true; drew = true;
+        var ease = 1 - Math.pow(1 - kk, 3);
+        ctx.globalAlpha = (1 - kk) * .8;
+        ctx.strokeStyle = p.col;
+        ctx.lineWidth = 1.6 * (1 - kk) + .4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4 + ease * p.max, 0, 6.28318);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      if (drew) motion.fxDirty = true;
     }
-    for (i = motion.sparks.length - 1; i >= 0; i--) {
-      p = motion.sparks[i]; p.life -= dt;
-      if (p.life <= 0) { motion.sparks.splice(i, 1); continue; }
-      p.vx *= Math.pow(.93, dt * 60);
-      p.vy = p.vy * Math.pow(.93, dt * 60) + 32 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-      busy = true;
-      kk = p.life / p.max;
-      drawMotionParticle(ctx, p, kk, true);
-    }
-    for (i = motion.rings.length - 1; i >= 0; i--) {
-      p = motion.rings[i]; p.t += dt;
-      kk = p.t / p.life;
-      if (kk >= 1) { motion.rings.splice(i, 1); continue; }
-      busy = true;
-      var ease = 1 - Math.pow(1 - kk, 3);
-      ctx.globalAlpha = (1 - kk) * .8;
-      ctx.strokeStyle = p.col;
-      ctx.lineWidth = 1.6 * (1 - kk) + .4;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 4 + ease * p.max, 0, 6.28318);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
     if (busy) motion.raf = window.requestAnimationFrame(motionTick);
   }
 
@@ -448,7 +480,15 @@
     window.addEventListener('pointerdown', motionDown, { passive: true });
     document.documentElement.addEventListener('pointerleave', motionLeave);
     window.addEventListener('blur', motionLeave);
-    window.addEventListener('resize', function () { motionResize(); motionWake(); });
+    var resizeRaf = 0;
+    window.addEventListener('resize', function () {
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(function () {
+        resizeRaf = 0;
+        motionResize();
+        motionWake();
+      });
+    }, { passive: true });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { if (motion.raf) { window.cancelAnimationFrame(motion.raf); motion.raf = 0; } motion.last = 0; }
       else motionWake();
@@ -511,13 +551,14 @@
     root.style.setProperty('--qs-surf-side-3', Math.round(s * 0.45) + '%');
     root.style.setProperty('--qs-surf-input-1', Math.round(Math.min(100, s * 1.025)) + '%');
     root.style.setProperty('--qs-surf-input-2', Math.round(s * 0.875) + '%');
+    root.style.setProperty('--qs-message-opacity', prefs.bubbleOpacity + '%');
     root.setAttribute('data-qs-radius', prefs.radiusStyle);
     root.setAttribute('data-qs-mascot', prefs.mascotMode);
     root.classList.toggle('qs-no-particles', !prefs.particlesEnabled);
     root.classList.toggle('qs-no-click', !prefs.clickEffects);
     root.classList.toggle('qs-no-parallax', !prefs.parallaxEnabled);
     root.classList.toggle('qs-no-intro', !prefs.introEnabled);
-    root.classList.toggle('qs-hide-dock', !!(state.enabled && prefs.hideDock));
+    root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
     syncHideUI();
     syncMascot();
     if (ui.modal) syncPrefsUI();
@@ -552,14 +593,15 @@
   function setPref(key, value) {
     if (!(key in DEFAULT_PREFS)) return;
     prefs[key] = value;
-    writeStorage(PREF_KEY, JSON.stringify(prefs));
+    savePrefsSoon();
     if (key === 'introEnabled' && !value && introPlaying) closeIntro();
     applyPrefs();
   }
 
   function resetPrefs() {
     Object.keys(DEFAULT_PREFS).forEach(function (k) { prefs[k] = DEFAULT_PREFS[k]; });
-    writeStorage(PREF_KEY, JSON.stringify(prefs));
+    applyThemeDefaults(findTheme(state.themeId));
+    savePrefsNow();
     applyPrefs();
   }
 
@@ -700,7 +742,38 @@
     }
   }
 
-  function applyTheme(id, persist) {
+  // Each theme (built-in or imported DIY pack) can carry `defaults` tuned to
+  // its own wallpaper.  They are applied when the user switches to / imports
+  // that theme, but not on every boot, so saved slider tweaks survive restarts.
+  function themeDefaultsPrefs(theme) {
+    var d = theme && theme.defaults;
+    var out = {};
+    if (!d || typeof d !== 'object') return out;
+    function num(v) { return typeof v === 'number' && isFinite(v); }
+    function pct(v, min, max) { return Math.max(min, Math.min(max, Math.round(v * 100))); }
+    if (num(d.wpOpacity)) out.wpOpacity = pct(d.wpOpacity, 10, 100);
+    if (num(d.wpBlur)) out.wpBlur = Math.max(0, Math.min(14, Math.round(d.wpBlur)));
+    if (num(d.surfaceOpacity)) out.surfaceOpacity = pct(d.surfaceOpacity, 45, 98);
+    if (num(d.scrimOpacity)) out.scrimOpacity = pct(d.scrimOpacity, 0, 100);
+    if (num(d.wpPosX)) out.wpPosX = Math.max(20, Math.min(100, Math.round(d.wpPosX)));
+    if (d.radiusStyle === 'sharp' || d.radiusStyle === 'balanced' || d.radiusStyle === 'soft') out.radiusStyle = d.radiusStyle;
+    if (d.mascotMode === 'none' || d.mascotMode === 'chibi' || d.mascotMode === 'fullbody') out.mascotMode = d.mascotMode;
+    if (num(d.mascotOpacity)) out.mascotOpacity = pct(d.mascotOpacity, 20, 100);
+    if (typeof d.particles === 'boolean') out.particlesEnabled = d.particles;
+    if (typeof d.clickEffects === 'boolean') out.clickEffects = d.clickEffects;
+    if (typeof d.parallax === 'boolean') out.parallaxEnabled = d.parallax;
+    return out;
+  }
+
+  function applyThemeDefaults(theme) {
+    var next = themeDefaultsPrefs(theme);
+    var keys = Object.keys(next);
+    if (!keys.length) return;
+    for (var i = 0; i < keys.length; i++) prefs[keys[i]] = next[keys[i]];
+    savePrefsNow();
+  }
+
+  function applyTheme(id, persist, withDefaults) {
     var t = findTheme(id);
     if (!t) return;
     state.themeId = t.id;
@@ -709,11 +782,22 @@
     setMotionTheme(t);
 
     var tokens = t.tokens || {};
+    var nextTokenKeys = [];
     Object.keys(tokens).forEach(function (key) {
-      if (key.indexOf('--ty-') === 0) root.style.setProperty(key, tokens[key]);
+      if (!/^--(?:ty|qw)-/i.test(key)) return;
+      root.style.setProperty(key, tokens[key]);
+      nextTokenKeys.push(key);
     });
+    // Drop token values left behind by the previous theme so extra --ty-* /
+    // --qw-* variables from a custom pack never leak into the next theme.
+    for (var ti = 0; ti < appliedTokenKeys.length; ti++) {
+      if (nextTokenKeys.indexOf(appliedTokenKeys[ti]) < 0) root.style.removeProperty(appliedTokenKeys[ti]);
+    }
+    appliedTokenKeys = nextTokenKeys;
     root.style.setProperty('--qs-kicker-text', JSON.stringify(t.kicker || ''));
     root.style.setProperty('--qs-tagline-text', JSON.stringify(t.tagline || ''));
+
+    if (withDefaults) applyThemeDefaults(t);
 
     if (ui.layer) {
       var wp = ui.layer.querySelector('.qs-wallpaper');
@@ -740,7 +824,7 @@
     if (persist !== false) writeStorage(ENABLED_KEY, state.enabled ? '1' : '0');
     if (state.enabled) motionWake(); else resetMotion();
     syncHideUI();
-    root.classList.toggle('qs-hide-dock', !!(state.enabled && prefs.hideDock));
+    root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
     syncMascot();
     syncAmbient(true);
     refreshPicker();
@@ -751,23 +835,29 @@
     if (introPlaying) closeIntro();
     ui.modal.hidden = false;
     refreshPicker();
+    if (!vaultConnected) requestVaultSkins();
     window.setTimeout(function () { if (ui.closeBtn) ui.closeBtn.focus(); }, 20);
   }
   function closePanel() {
     if (!ui.modal) return;
+    flushPrefsSave();
     ui.modal.hidden = true;
     if (ui.dock) ui.dock.focus({ preventScroll: true });
   }
   function togglePanel() { if (ui.modal) { if (ui.modal.hidden) openPanel(); else closePanel(); } }
 
   function cardMarkup(t) {
-    return '<button type="button" class="qs-theme-card" data-qs-theme="' + esc(t.id) + '" aria-pressed="false" aria-label="' + esc(t.name + ' — ' + (t.description || t.subtitle || '')) + '">' +
+    var card = '<button type="button" class="qs-theme-card" data-qs-theme="' + esc(t.id) + '" aria-pressed="false" aria-label="' + esc(t.name + ' — ' + (t.description || t.subtitle || '')) + '">' +
       '<span class="qs-theme-thumb" style="' + themeThumbStyle(t) + '">' +
       '<span class="qs-theme-badge">' + esc(t.badge || '') + '</span></span>' +
       '<span class="qs-theme-label">' +
       '<span class="qs-theme-name"><span>' + esc(t.name) + '</span><span class="qs-check">✓ 使用中</span></span>' +
       '<span class="qs-theme-sub">' + esc(t.subtitle || '') + '</span>' +
       '</span></button>';
+    if (!t.custom) return card;
+    return '<div class="qs-theme-item">' + card +
+      '<button type="button" class="qs-theme-delete" data-qs-delete="' + esc(t.id) + '" aria-label="删除自定义皮肤 ' + esc(t.name) + '" title="删除自定义皮肤">删除</button>' +
+      '</div>';
   }
 
   /* ---------------- DIY skin pack import (original .qwskin.zip/.json) ------ */
@@ -933,13 +1023,46 @@
     }, 20000);
   }
 
+  function submitDeleteSkin(id) {
+    if (!vaultConnected) { setImportStatus('本地皮肤仓库未连接或令牌失效（请重新运行 install.ps1）', true); return; }
+    var form = document.getElementById('qs-vault-delete-form');
+    if (!form) {
+      form = document.createElement('form');
+      form.id = 'qs-vault-delete-form';
+      form.method = 'POST';
+      form.target = 'qs-vault-sink';
+      form.style.display = 'none';
+      var ta = document.createElement('textarea');
+      ta.name = 'payload';
+      form.appendChild(ta);
+      form._payload = ta;
+      document.body.appendChild(form);
+    }
+    form.action = VAULT_ORIGIN + '/delete?id=' + encodeURIComponent(id) +
+      '&token=' + encodeURIComponent(VAULT_TOKEN) + '&origin=' + encodeURIComponent(window.location.origin);
+    form._payload.value = '';
+    form.submit();
+    importPending = true;
+    window.clearTimeout(importTimer);
+    importTimer = window.setTimeout(function () {
+      if (!importPending) return;
+      importPending = false;
+      setImportStatus('删除超时：本地皮肤仓库没有响应', true);
+    }, 20000);
+    setImportStatus('正在删除自定义皮肤…', false);
+  }
+
   function ingestVaultSkins(list) {
     for (var i = THEMES.length - 1; i >= 0; i--) if (THEMES[i].custom) THEMES.splice(i, 1);
     for (var j = 0; j < list.length; j++) THEMES.push(Object.assign({}, list[j], { custom: true }));
     if (ui.grid) ui.grid.innerHTML = THEMES.map(cardMarkup).join('');
     var wanted = readStorage(THEME_KEY);
     if (wanted && hasTheme(wanted) && wanted !== state.themeId) applyTheme(wanted, false);
-    if (!hasTheme(state.themeId)) { state.themeId = DEFAULT_THEME; applyTheme(state.themeId, false); }
+    if (!hasTheme(state.themeId)) {
+      var fallback = hasTheme(DEFAULT_THEME) ? DEFAULT_THEME : ((THEMES[0] && THEMES[0].id) || DEFAULT_THEME);
+      state.themeId = fallback;
+      applyTheme(fallback, true, true);
+    }
     refreshPicker();
   }
 
@@ -957,19 +1080,19 @@
       var customCount = THEMES.filter(function (t) { return t.custom; }).length;
       if (d.type === 'imported') {
         var imported = findExactTheme(d.id);
-        if (imported) { applyTheme(d.id); if (!state.enabled) applyEnabled(true); }
+        if (imported) { applyTheme(d.id, undefined, true); if (!state.enabled) applyEnabled(true); }
         setImportStatus(imported ? ('已导入并启用：' + imported.name) : '导入成功', false);
         if (ui.pasteBox) ui.pasteBox.hidden = true;
         if (ui.pasteText) ui.pasteText.value = '';
       } else if (d.type === 'deleted') {
-        setImportStatus('已删除自定义皮肤', false);
+        setImportStatus('已删除自定义皮肤' + (d.name ? '：' + d.name : ''), false);
       } else {
         setImportStatus(customCount ? ('已加载 ' + customCount + ' 套自定义皮肤包') : '可导入兼容原版的 .qwskin.zip / .json 皮肤包', false);
       }
     } else if (d.type === 'error') {
       importPending = false;
       window.clearTimeout(importTimer);
-      setImportStatus('导入失败：' + (d.message || '未知错误'), true);
+      setImportStatus((d.action === 'delete' ? '删除失败：' : '导入失败：') + (d.message || '未知错误'), true);
     }
   }
 
@@ -1011,13 +1134,13 @@
     ui.dock = dock;
     dock.addEventListener('click', function (e) { e.preventDefault(); openPanel(); });
 
-    /* ---- side-tab launcher shown only when the dock button is hidden ---- */
+    /* ---- left-rail launcher (icon only) shown when the dock is hidden ---- */
     var quick = document.createElement('button');
     quick.type = 'button';
     quick.id = 'qwen-skin-quick';
     quick.title = '打开皮肤设置（Ctrl + Shift + K）';
     quick.setAttribute('aria-label', '打开皮肤设置（Ctrl + Shift + K）');
-    quick.innerHTML = '<span class="qs-quick-mark" aria-hidden="true">✿</span><span>皮肤</span>';
+    quick.innerHTML = '<span class="qs-quick-mark" aria-hidden="true">✿</span>';
     document.body.appendChild(quick);
     ui.quick = quick;
     quick.addEventListener('click', function (e) { e.preventDefault(); openPanel(); });
@@ -1178,10 +1301,20 @@
         setPref(choiceEl.getAttribute('data-pref-choice'), choiceEl.getAttribute('data-value'));
         return;
       }
+      var deleteEl = e.target.closest ? e.target.closest('[data-qs-delete]') : null;
+      if (deleteEl) {
+        e.preventDefault();
+        var deleteId = deleteEl.getAttribute('data-qs-delete');
+        var deleteTheme = findExactTheme(deleteId);
+        if (!deleteTheme || !deleteTheme.custom) return;
+        if (!window.confirm('确定删除自定义皮肤「' + deleteTheme.name + '」吗？此操作会从本地皮肤仓库移除它，无法撤销。')) return;
+        submitDeleteSkin(deleteId);
+        return;
+      }
       var card = e.target.closest ? e.target.closest('.qs-theme-card') : null;
       if (card) {
         var id = card.getAttribute('data-qs-theme');
-        applyTheme(id);
+        applyTheme(id, undefined, id !== state.themeId);
         if (!state.enabled) applyEnabled(true);
         return;
       }
@@ -1200,6 +1333,8 @@
     vaultFrame.setAttribute('aria-hidden', 'true');
     document.body.appendChild(vaultFrame);
     window.addEventListener('message', onVaultMessage);
+    window.addEventListener('pagehide', flushPrefsSave);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flushPrefsSave(); });
 
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && introPlaying) { e.preventDefault(); closeIntro(); return; }

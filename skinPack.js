@@ -499,6 +499,122 @@
     return null;
   }
 
+  /* ---------------- Token color math & WCAG contrast audit ---------------- */
+
+  // skinPack.js runs in both the Web Shell (browser) and the Node vault
+  // service.  The engine is exposed on globalThis.__QWEN_SKIN_TOKEN_ENGINE__;
+  // token derivation and the import preview's contrast audit both rely on it.
+  function parseEngineColor(raw) {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (hex) {
+      let h = hex[1];
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const a = h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    const rgb = s.match(/^rgba?\(\s*([0-9.]+)(%?)\s*[,\s]\s*([0-9.]+)(%?)\s*[,\s]\s*([0-9.]+)(%?)(?:\s*[,\/]\s*([0-9.]+)(%?))?\s*\)$/i);
+    if (rgb) {
+      const chan = function (v, pct) { return Math.min(255, Math.max(0, pct ? Number(v) * 2.55 : Number(v))); };
+      const r = chan(rgb[1], rgb[2]);
+      const g = chan(rgb[3], rgb[4]);
+      const b = chan(rgb[5], rgb[6]);
+      let a = 1;
+      if (rgb[7] !== undefined) {
+        const n = Number(rgb[7]);
+        a = rgb[8] ? n / 100 : n;
+      }
+      a = Math.min(1, Math.max(0, a));
+      if (![r, g, b, a].every(Number.isFinite)) return null;
+      return { r, g, b, a };
+    }
+    return null;
+  }
+
+  function compositeEngineColor(fg, bg) {
+    const base = bg || { r: 0, g: 0, b: 0, a: 1 };
+    const a = Math.min(1, Math.max(0, fg.a));
+    return {
+      r: fg.r * a + base.r * (1 - a),
+      g: fg.g * a + base.g * (1 - a),
+      b: fg.b * a + base.b * (1 - a),
+      a: 1
+    };
+  }
+
+  function relativeLuminance(color) {
+    const lin = function (v) {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    const c = color.a < 1 ? compositeEngineColor(color, null) : color;
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  }
+
+  function contrastRatio(a, b) {
+    const la = relativeLuminance(a);
+    const lb = relativeLuminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  function mixEngineChannels(a, b, weightA) {
+    const raw = Number(weightA);
+    const wa = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.5;
+    const pick = function (ch) { return Math.round(a[ch] * wa + b[ch] * (1 - wa)); };
+    return { r: pick('r'), g: pick('g'), b: pick('b'), a: 1 };
+  }
+
+  function engineColorToHex(c) {
+    const h = function (n) { return Math.round(n).toString(16).padStart(2, '0'); };
+    return '#' + h(c.r) + h(c.g) + h(c.b);
+  }
+
+  // mix(colorA, colorB, weightA) = colorA * weightA + colorB * (1 - weightA)
+  function mixEngineColors(colorA, colorB, weightA) {
+    const a = parseEngineColor(colorA);
+    const b = parseEngineColor(colorB);
+    if (!a || !b) return colorA;
+    return engineColorToHex(mixEngineChannels(a, b, weightA));
+  }
+
+  function pickInverseText(color) {
+    const c = parseEngineColor(color);
+    if (!c) return '#101426';
+    const opaque = compositeEngineColor(c, null);
+    const dark = contrastRatio(opaque, parseEngineColor('#101426'));
+    const light = contrastRatio(opaque, parseEngineColor('#ffffff'));
+    return light >= dark ? '#ffffff' : '#101426';
+  }
+
+  function computeContrast(manifest, defaults) {
+    const tokens = (manifest && manifest.tokens) || {};
+    const d = defaults || (manifest && manifest.defaults) || {};
+    const base = parseEngineColor(tokens['--ty-background-base']) || parseEngineColor('#0e1224');
+    const card = parseEngineColor(tokens['--ty-background-card']) || base;
+    const soRaw = Number(d.surfaceOpacity);
+    const surfaceOpacity = Number.isFinite(soRaw) ? Math.min(0.98, Math.max(0.45, soRaw)) : 0.82;
+    const cardMixed = mixEngineChannels(card, base, surfaceOpacity);
+    const primaryInk = parseEngineColor(tokens['--ty-text-primary']) || parseEngineColor('#f4f6ff');
+    const secondaryInk = parseEngineColor(tokens['--ty-text-secondary']) || parseEngineColor('#c4cee8');
+    const accent = parseEngineColor(tokens['--ty-theme-primary'])
+      || parseEngineColor(tokens['--ty-color-primary'])
+      || parseEngineColor('#e5b969');
+    const accentOpaque = compositeEngineColor(accent, base);
+    const round2 = function (n) { return Math.round(n * 100) / 100; };
+    return {
+      primary: round2(contrastRatio(compositeEngineColor(primaryInk, cardMixed), cardMixed)),
+      secondary: round2(contrastRatio(compositeEngineColor(secondaryInk, base), base)),
+      button: round2(Math.max(
+        contrastRatio(accentOpaque, parseEngineColor('#101426')),
+        contrastRatio(accentOpaque, parseEngineColor('#ffffff'))
+      ))
+    };
+  }
+
   function assertSafeParsedObject(node, depth = 0) {
     if (depth > 10 || node == null) return;
     if (typeof node === 'string') {
@@ -1663,6 +1779,17 @@ print('\\n'.join('ERROR: ' + e for e in errs) if errs else 'ALL CHECKS PASSED')
 本次我想要的千问皮肤主题 / 角色设定 / 本地参考图：
 `;
   }
+
+  root.__QWEN_SKIN_TOKEN_ENGINE__ = {
+    colorUtils: {
+      parseColor: parseEngineColor,
+      mix: mixEngineColors,
+      pickInverseText,
+      relativeLuminance,
+      contrastRatio
+    },
+    computeContrast
+  };
 
   root.__QWEN_SKIN_PACK__ = {
     SKIN_PACK_EXTENSION,
