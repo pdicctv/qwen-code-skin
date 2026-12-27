@@ -1,0 +1,104 @@
+# 千问大小姐 · Qwen Code 桌面换肤
+
+把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.32.0（Windows）** 的桌面皮肤。
+
+> 非官方项目，与 Qwen / 阿里巴巴无隶属关系。它会本地修改 Qwen Code Desktop 的 Web Shell 资源，升级 Qwen Code 后可能需要重新安装；内置 `uninstall.ps1` 可恢复官方外观。
+
+## 现在怎么用
+
+- 点 Qwen Code 右下角的 **「皮肤」** 圆形头像按钮（或按 `Ctrl + Shift + K`）打开换肤面板。
+- 7 套主题：帘影流光、青花星穹、云间茶会、赛博霓虹、落樱书阁、墨韵宣纸、暖金夜读。壁纸、开场立绘、Q 版头像和 Q 版 / 正比立绘均来自千问皮肤插件原素材；配色、角标、欢迎语、开场文案和挂件台词也取自原主题。右下角「皮肤」按钮的圆形头像现在正确显示当前主题的 Q 版立绘（修复了之前回退成壁纸裁切的问题）。宽幅开场图（帘影流光、青花星穹）改为全屏铺满并渐隐融入文案，不再显示为矩形卡片；开场标题不换行，底部跳过提示移回屏内。
+- 点一套卡片立即换装；**当前选择会自动记住**（浏览器 Cookie，Qwen Code 每次重启换端口也不会丢）。目前留在「落樱书阁」。
+- 面板右下角 **「切回原版外观」** 立即还原官方 UI；右下角「皮肤」按钮会保留，用来重新开启。
+- `Esc` 关闭面板。`Ctrl + Shift + K` 可随时重新打开（文字输入框里也能用）。
+- `Ctrl + Shift + 0` 是千问插件原快捷键，在 Qwen Code 的 WebView2 里会被浏览器截走，所以这边不承诺该键；请用面板里的「切回原版外观」按钮。
+- **隐藏界面（专注模式）**：展开面板底部的「动效与视觉精调」→ 勾选「隐藏界面（专注模式）」（或随时按 `Ctrl + Shift + H`）。会隐藏 Qwen Code 主界面，只留下壁纸、落瓣、右下角「皮肤」按钮和底部提示。底部提示里的「显示 UI」按钮，或再按一次 `Ctrl + Shift + H`，即可恢复。这个设置只在千问大小姐皮肤面板中，**不修改 Qwen Code 原生设置页**。
+- **隐藏右下角「皮肤」按钮**：同一排开关里的「隐藏右下角『皮肤』按钮」可以把右下角按钮收起来，让壁纸完全无遮挡。收起后左侧图标栏里（设置齿轮的正上方）会出现一个「✿ 皮肤」小图标，点它即可打开换肤面板；按 `Ctrl + Shift + K` 也可以，重新取消勾选即可恢复右下角按钮。偏好会记住。
+- **DIY 自定义皮肤包**：面板顶部「自定义与外部皮肤包（DIY）」现在提供三个入口：`复制 AI 制作提示词`（复制生成 `.qwskin.zip` 的完整提示词，发给千问 / Claude Code / Codex / Antigravity 等任意 AI）、`↑ 导入皮肤包`（选择 `.qwskin.zip` / `.zip` / `.json`）、`粘贴 JSON`（把 AI 输出的皮肤包 JSON 粘贴到展开的文本框，点「解析并预览」或按 `Ctrl+Enter` 导入）。也可以直接把皮肤包文件拖到 DIY 区域，拖入时会出现高亮提示。导入后会自动启用并出现在主题网格中（带 `DIY ·` 角标），重启后仍可使用。自定义皮肤保存在 `%USERPROFILE%\.qwen-code-skin\vault\`；本地仓库在 `127.0.0.1:43177`，由 `install.ps1` 启动并写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\QwenCodeSkinVault` 登录自启。DIY 不可用（服务未启动）时面板会提示「本地皮肤仓库未连接」。
+
+## 鼠标追踪、动效与可调项（对齐千问插件 v1.1.0）
+
+- **鼠标追踪**：移动时壁纸和柔光跟随指针做轻微 2.5D 视差漂移；沿轨迹洒下当前主题的落瓣 / 星尘 / 金箔。**没有鼠标光晕**（光晕圆已彻底移除）。
+- **点击特效**：点击页面（换肤面板外）出现一道单层扩散涟漪和主题色粒子爆发。
+- **环境动效**：壁纸 30 秒缓慢「呼吸」缩放（1.035 ↔ 1.125，幅度已加大到明显可见，速度调慢），极光 7.5 秒脉动；背景花瓣直接使用千问插件原版 `ambientEngine.js` 的 sakura 设置（原版花瓣 sprite、30 粒、3 色、cursor 轻推 / 摇摆 / 旋转 / 循环重生），不再用自绘的「右上→左下」风场。颜色全部取自当前主题的 `particleTheme`。
+- **全屏开场**：启动 Qwen Code 时展示当前主题的立绘 + 角标 + 大标题 + 欢迎语，约 5 秒自动退场；点任意处或 `Esc` 可跳过。默认每次启动播放一次；可改为每日首次 / 每次刷新 / 关闭，也可在面板里「▶ 试播开场动画」。竖幅立绘保持居中漂浮；16:9 宽幅立绘全屏铺满并从左侧渐隐到文案下。
+- **右下角陪伴挂件**：隐藏 / Q 版 / 正比立绘三态；点一下会随机说当前主题 `mascotLines` 里的一句台词。
+- **动效与视觉精调**（换肤面板底部展开）：6 个开关（点击鼠标特效、背景粒子与鼠标光轨、2.5D 视差与呼吸活感、启动全屏开场动画、隐藏界面（专注模式）、隐藏右下角「皮肤」按钮）；6 个滑杆（壁纸透明度 10–100%、景深模糊 0–14px、侧栏与输入框毛玻璃不透明度 45–98%、居中阅读保护柔雾 0–100%、壁纸横向构图对齐 20–100%、挂件透明度 20–100%）；组件圆角气质（柔和萌系 / 经典平衡 / 机能直角）；右下角挂件形态（隐藏 / Q 版 / 正比立绘）；开场播放频次（每次启动 / 每日首次 / 每次刷新）；「试播开场动画」和「恢复默认参数」。
+- 所有偏好存在 Cookie 里，重启 Qwen Code 后保留；点「切回原版外观」只关皮肤，不丢偏好。皮肤关闭或系统开启「减少动画」时动效自动停止，不占用后台循环。
+
+## 包里有什么
+
+| 文件 | 作用 |
+| --- | --- |
+| `qwen-skin.css` | 皮肤样式：壁纸层、毛玻璃侧栏、半透明输入卡、渐变标题、壁纸呼吸 / 极光浮动、7 套主题变量、换肤面板、精调控件、全屏开场、陪伴挂件、皮肤按钮、三档圆角 |
+| `qwen-skin-ambient.js` | 千问插件原版 Ambient Engine（原样移植，18.6 KB）：原版 sakura 花瓣生命周期、cursor 轻推、摇摆与旋转，负责背景环境粒子 |
+| `qwen-skin.js` | 主题切换、换肤面板、精调控件、Cookie 持久化、皮肤按钮、鼠标视差 / 拖尾粒子 / 点击涟漪、全屏开场与挂件互动；向原版 Ambient Engine 传当前主题的 `particleTheme` 与开关 |
+| `themes.js` | 从千问皮肤 `skin.json` 生成的 7 套主题元数据（名称、副标题、角标、欢迎语、开场文案、挂件台词、`--ty-*` 颜色 token）；三个素材字段指到去重后的相对路径 |
+| `assets/themes/<id>/` | 每套主题专属的 `wallpaper.jpg`（7 张） |
+| `assets/shared/` | 去重后的立绘共 5 张：`mascot-chibi.png`（Q 版，7 套共用）、`mascot-fullbody.png`、`mascot-fullbody-alt.png`、`intro-porcelain.png`、`intro-velvet.jpg` |
+| `skinPack.js` | 千问原版皮肤包解析 / 验证器（支持 `.qwskin.zip` / `.json`） |
+| `skin-vault.cjs` | 本地 DIY 皮肤仓库（`127.0.0.1:43177`）：导入、删除、跨重启保存自定义皮肤 |
+| `install.ps1` | 生成 index.html / gzip、复制皮肤文件、启动 DIY 皮肤仓库并写入登录自启；`-Restart` 可直接重启 Qwen Code |
+| `uninstall.ps1` | 还原 index.html、删掉皮肤文件与自启动项（自定义皮肤数据保留） |
+| `locate.ps1` | 自动定位 Qwen Code Desktop 的 Web Shell（注册表卸载信息 + 常见安装目录） |
+| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.32.0） |
+| `validate.cjs` | 零依赖静态校验：JS 语法、CSS 括号、7 套主题素材引用、孤立素材 / 重复素材 / BOM 检查 |
+| `build.ps1` | 一键校验 → 可选安装 → 重建工作区根目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
+
+## 安装 / 更新
+
+环境要求：Windows 10/11、已安装官方 Qwen Code Desktop 0.32.0、内置 PowerShell 5.1。在项目目录运行（脚本是带 BOM 的 UTF-8，`-ExecutionPolicy Bypass` 用于绕过系统默认的脚本执行策略）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
+```
+
+`install.ps1` 会自动查找 Qwen Code Desktop 的 Web Shell（`...\runtime\qwen-code\lib\web-shell`）。如果装在非标准位置，可以显式指定：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AppRoot "D:\Apps\Qwen Code Desktop\runtime\qwen-code\lib\web-shell" -Restart
+```
+
+安装脚本是幂等的：它会先从 index.html 里清掉旧的 `QWEN_CODE_SKIN_START … END` 块再写入，不会叠很多层。`install.ps1` 还会用 Qwen Code 自带的 Node 启动 `skin-vault.cjs`，并在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `QwenCodeSkinVault` 登录自启。装完完全退出并重新打开 Qwen Code Desktop 即可（`-Restart` 会自动做）。
+
+> **Qwen Code 更新后，官方会覆盖 `runtime\qwen-code\lib\web-shell\index.html`，皮肤入口会丢。** 再跑一遍 `install.ps1 -Restart` 就行；大版本如果改了前端类名，样式可能需要跟着调。
+
+## 开发、校验与打包
+
+改完源码后，推荐直接用一键脚本（先校验，再安装可选，最后重建发布包）：
+
+```powershell
+# 只校验 + 打包（不安装）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+# 校验 + 安装（不重启）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Install
+
+# 校验 + 安装 + 重启 Qwen Code + 打包
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart
+```
+
+也可以只跑 `node validate.cjs`。它会检查 `themes.js` 里 7 套主题的 `wallpaperImage / introImage / mascotImage / mascotFull`
+是否都存在、是否还有没被引用的素材、是否有内容重复的素材，以及 PowerShell 脚本是否带 UTF-8 BOM。
+`build.ps1` 优先使用 Qwen Code Desktop 自带的 Node，找不到时回退到 PATH 里的 `node`。
+
+## 卸载
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+然后退出并重新打开 Qwen Code Desktop。卸载会恢复官方 index.html（和 gzip 副本），删除 `assets\qwen-skin`。同样会自动查找安装目录；非标准位置可附加 `-AppRoot "…\runtime\qwen-code\lib\web-shell"`。
+
+## 实现方式
+
+- `install.ps1` 在 `index.html` 的 `</head>` 前添加皮肤入口（`qwen-skin.css`、`themes.js`、`qwen-skin-ambient.js`、`skinPack.js`、`qwen-skin.js`），并把 `assets\qwen-skin\` 整棵复制进 Web Shell（`themes/<id>/wallpaper.jpg` 与 `shared/*`）；**不碰 Qwen Code 的 JS 业务代码**。服务器优先发 `index.html.gz`，所以脚本每次都同步重新压缩。同时启动本地 DIY 皮肤仓库并注册登录自启。
+- CSS 全部 scope 在 `html.qwen-skinned` 下；关掉皮肤时只移除这一个 class，官方外观原样恢复。
+- 持久化用 Cookie（localhost Cookie 不区分端口）而不是 localStorage（每个随机端口一份），并用 localStorage 兜底。
+- 兼容浅色 / 深色两套主题 palette；7 套里「云间茶会」「墨韵宣纸」为 light。
+
+## 声明
+
+- 本项目是社区非官方扩展，与 Qwen / 阿里巴巴及其关联公司无隶属关系，也未获其官方背书。
+- 主题图片和文案素材来自 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)，版权归原权利人所有。本项目仅供个人学习交流，请勿用于商业用途或二次分发；如有侵权请联系删除。
+- 使用时风险自负。升级 Qwen Code Desktop 之后若前端类名变动，可能造成皮肤显示异常；可先用 `uninstall.ps1` 恢复。

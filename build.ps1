@@ -1,0 +1,67 @@
+﻿param(
+    [switch]$Install,
+    [switch]$Restart,
+    [switch]$NoZip
+)
+
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $here 'locate.ps1')
+
+$node = $null
+try {
+    $detectedAppRoot = Resolve-QwenCodeAppRoot
+    $node = Get-QwenCodeBundledNode $detectedAppRoot
+} catch { }
+if (-not $node) {
+    $cmd = Get-Command node -ErrorAction SilentlyContinue
+    if ($cmd) { $node = $cmd.Source }
+}
+if (-not (Test-Path -LiteralPath $node)) { throw '没有找到 Node.js，无法运行检查。' }
+
+Write-Host '[1/3] 语法检查 + 静态校验'
+foreach ($js in 'qwen-skin.js', 'themes.js', 'qwen-skin-ambient.js', 'skinPack.js', 'skin-vault.cjs') {
+    & $node --check (Join-Path $here $js)
+    if ($LASTEXITCODE -ne 0) { throw "语法检查失败：$js" }
+}
+& $node (Join-Path $here 'validate.cjs')
+if ($LASTEXITCODE -ne 0) { throw '静态校验失败，未打包。' }
+
+if ($Install -or $Restart) {
+    Write-Host '[2/3] 安装到 Qwen Code Web Shell'
+    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'install.ps1'))
+    if ($Restart) { $a += '-Restart' }
+    & $ps @a
+    if ($LASTEXITCODE -ne 0) { throw 'install.ps1 执行失败。' }
+} else {
+    Write-Host '[2/3] 跳过安装（加 -Install / -Restart 可同时部署）'
+}
+
+if (-not $NoZip) {
+    Write-Host '[3/3] 重建发布包'
+    $zip = Join-Path (Split-Path -Parent $here) 'qwen-code-skin.zip'
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $parent = Split-Path -Parent $here
+    $files = Get-ChildItem -LiteralPath $here -Recurse -File |
+        Where-Object { $_.Name -notmatch '^(\.DS_Store|Thumbs\.db)$' } |
+        Sort-Object FullName
+    $stream = [IO.File]::Open($zip, [IO.FileMode]::Create)
+    $archive = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in $files) {
+            # ZIP spec requires forward slashes; also keeps the top-level qwen-code-skin/ folder.
+            $entry = $file.FullName.Substring($parent.Length + 1).Replace('\', '/')
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    } finally { $archive.Dispose(); $stream.Dispose() }
+    $size = (Get-Item -LiteralPath $zip).Length
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    Write-Host ("      已生成：{0}" -f $zip)
+    Write-Host ("      {0:N0} 字节  SHA256 {1}" -f $size, $hash)
+} else {
+    Write-Host '[3/3] 跳过打包'
+}
+Write-Host '完成。'

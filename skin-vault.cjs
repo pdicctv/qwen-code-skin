@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/* Qwen Code Skin Vault — local, persistent home for imported DIY skin packs.
+ *
+ * Qwen Code Web Shell gets a fresh random localhost port on every launch, so
+ * browser storage (localStorage / IndexedDB) is partitioned by origin and
+ * cannot keep an imported wallpaper across restarts.  This tiny loopback-only
+ * service keeps the normalized skin records on disk and hands them to the
+ * page through a sandbox-free hidden iframe (the page CSP allows frame-src
+ * http:, while it does not allow connect-src to another port).
+ */
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { URL } = require('node:url');
+
+require(path.join(__dirname, 'skinPack.js'));
+const PACK = globalThis.__QWEN_SKIN_PACK__;
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.QWEN_SKIN_VAULT_PORT || 43177);
+const DIR = process.env.QWEN_SKIN_VAULT_DIR || path.join(os.homedir(), '.qwen-code-skin', 'vault');
+const STORE = path.join(DIR, 'themes.json');
+const LOG = path.join(DIR, 'vault.log');
+const NS = 'qwen-code-skin-vault';
+const MAX_UPLOAD = 32 * 1024 * 1024;
+
+function log(line) {
+  try {
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.appendFileSync(LOG, new Date().toISOString() + ' ' + line + '\n');
+  } catch (e) { /* logging must never break the vault */ }
+}
+
+function loadSkins() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(STORE, 'utf8'));
+    const list = Array.isArray(parsed) ? parsed : parsed.skins;
+    if (Array.isArray(list)) return list.filter(function (t) { return t && typeof t.id === 'string' && t.id.indexOf('diy-') === 0; });
+  } catch (e) { /* first run or damaged store */ }
+  return [];
+}
+
+let skins = loadSkins();
+
+function saveSkins() {
+  fs.mkdirSync(DIR, { recursive: true });
+  const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), skins });
+  fs.writeFileSync(STORE, payload, 'utf8');
+}
+
+function json(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(body);
+}
+
+function bridgePage(payload) {
+  let data = JSON.stringify(payload)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Qwen Code Skin Vault</title></head>' +
+    '<body style="font:13px system-ui;padding:16px;color:#333;background:#f6f6f8">' +
+    '<p>Qwen Code Skin Vault — 可以关闭此标签页。</p>' +
+    '<script>(function(){var p=' + data + ';try{if(window.parent&&window.parent!==window)window.parent.postMessage(p,"*");}catch(e){}})();</script>' +
+    '</body></html>';
+}
+
+function page(res, payload) {
+  const body = bridgePage(payload);
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(body);
+}
+
+function readBody(req, limit) {
+  return new Promise(function (resolve, reject) {
+    let size = 0;
+    const chunks = [];
+    req.on('data', function (chunk) {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('文件太大：单次导入上限约 32 MB（原始包请小于 18 MB）'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', function () { resolve(Buffer.concat(chunks)); });
+    req.on('error', reject);
+  });
+}
+
+async function dataUrl(asset) {
+  if (!asset || !asset.blob) return undefined;
+  if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/i.test(String(asset.mime || ''))) return undefined;
+  const ab = await asset.blob.arrayBuffer();
+  return 'data:' + asset.mime + ';base64,' + Buffer.from(ab).toString('base64');
+}
+
+async function themeFromPack(result, fileName) {
+  const m = result.manifest || {};
+  const assets = result.bundledAssets || [];
+  function firstSlot(names) {
+    for (let n = 0; n < names.length; n++) {
+      for (let i = 0; i < assets.length; i++) {
+        if ((assets[i].slots || []).indexOf(names[n]) !== -1) return assets[i];
+      }
+    }
+    return null;
+  }
+  const wall = await dataUrl(firstSlot(['wallpaper']));
+  const intro = await dataUrl(firstSlot(['introPortrait', 'introImage']));
+  const mascot = await dataUrl(firstSlot(['mascotChibi']));
+  const mascotFull = await dataUrl(firstSlot(['mascotFullbody']));
+  const swatch = result.swatch || {};
+  const introInfo = m.intro || {};
+  const baseId = String(m.id || 'custom').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48) || 'custom';
+  const theme = {
+    id: 'diy-' + baseId,
+    custom: true,
+    isCustom: true,
+    name: m.name || '自定义皮肤',
+    subtitle: m.subtitle || 'DIY 皮肤包',
+    badge: m.badge ? ('DIY · ' + m.badge) : 'DIY 导入',
+    ground: m.baseGround === 'light' ? 'light' : 'dark',
+    description: m.description || '',
+    accent: swatch.accent || (m.accentPresets && m.accentPresets[0]) || '#e5b969',
+    kicker: introInfo.kicker || ('DIY · ' + (m.name || '自定义皮肤')),
+    tagline: introInfo.line || m.description || m.subtitle || '',
+    tokens: m.tokens || {},
+    intro: introInfo,
+    particle: m.particleTheme || {},
+    accentPresets: m.accentPresets || [],
+    mascotLines: m.mascotLines || [],
+    sourceName: fileName || '',
+    importedAt: new Date().toISOString()
+  };
+  if (wall) theme.wallpaperSrc = wall;
+  if (intro) theme.introSrc = intro;
+  if (mascot) theme.mascotSrc = mascot;
+  if (mascotFull) theme.mascotFullSrc = mascotFull;
+  return theme;
+}
+
+function decodeBase64Payload(buf) {
+  let text = buf.toString('utf8');
+  if (text.indexOf('payload=') === 0) text = text.slice(8);
+  text = text.replace(/\s+/g, '');
+  if (!text) throw new Error('没有收到文件内容');
+  return Buffer.from(text, 'base64');
+}
+
+async function handleImport(req, res, url) {
+  try {
+    let fileName = 'custom.qwskin.zip';
+    try { fileName = decodeURIComponent(url.searchParams.get('name') || fileName); } catch (e) { /* keep default */ }
+    const body = await readBody(req, MAX_UPLOAD);
+    const raw = decodeBase64Payload(body);
+    if (raw.length < 4) throw new Error('导入文件为空');
+    const result = await PACK.inspectSkinPack(new Uint8Array(raw), fileName);
+    const theme = await themeFromPack(result, fileName);
+    if (!theme.wallpaperSrc) theme.wallpaperSrc = '';
+    const oldIndex = skins.findIndex(function (t) { return t.id === theme.id; });
+    const replaced = oldIndex >= 0;
+    if (replaced) skins[oldIndex] = theme; else skins.push(theme);
+    saveSkins();
+    log('import ' + theme.id + ' (' + theme.name + ') ' + raw.length + 'B replaced=' + replaced);
+    page(res, { ns: NS, type: 'imported', id: theme.id, name: theme.name, replaced: replaced, skins: skins });
+  } catch (err) {
+    log('import error: ' + (err && err.stack || err));
+    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) });
+  }
+}
+
+function handleDelete(url, res) {
+  try {
+    const id = url.searchParams.get('id') || '';
+    if (id.indexOf('diy-') !== 0) throw new Error('只能删除 DIY 自定义皮肤');
+    const before = skins.length;
+    skins = skins.filter(function (t) { return t.id !== id; });
+    if (skins.length === before) throw new Error('没有找到这个自定义皮肤');
+    saveSkins();
+    log('delete ' + id);
+    page(res, { ns: NS, type: 'deleted', id: id, skins: skins });
+  } catch (err) {
+    page(res, { ns: NS, type: 'error', message: String(err && err.message || err) });
+  }
+}
+
+const server = http.createServer(function (req, res) {
+  const url = new URL(req.url, 'http://' + HOST + ':' + PORT);
+  if (req.method === 'GET' && url.pathname === '/ping') {
+    return json(res, 200, { ok: true, ns: NS, count: skins.length, port: PORT });
+  }
+  if (req.method === 'GET' && url.pathname === '/boot') {
+    return page(res, { ns: NS, type: 'boot', skins: skins });
+  }
+  if (req.method === 'POST' && url.pathname === '/import') {
+    handleImport(req, res, url);
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/delete') {
+    return handleDelete(url, res);
+  }
+  if (req.method === 'GET' && url.pathname === '/') {
+    const body = '<!doctype html><meta charset="utf-8"><title>Qwen Code Skin Vault</title>' +
+      '<body style="font:14px system-ui;padding:24px"><h2>Qwen Code Skin Vault</h2>' +
+      '<p>本地皮肤仓库正在运行。已保存自定义皮肤：' + skins.length + ' 套。</p></body>';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(body);
+  }
+  json(res, 404, { ok: false, error: 'not found' });
+});
+
+server.on('error', function (err) {
+  if (err && err.code === 'EADDRINUSE') {
+    log('port ' + PORT + ' already in use — assuming an older vault instance is running');
+    process.exit(0);
+  }
+  log('server error: ' + (err && err.stack || err));
+  process.exit(1);
+});
+
+server.listen(PORT, HOST, function () {
+  log('vault listening on http://' + HOST + ':' + PORT + ' store=' + STORE + ' skins=' + skins.length);
+});
