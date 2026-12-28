@@ -90,7 +90,26 @@
 
 ## 安装 / 更新
 
-环境要求：Windows 10/11、已安装官方 Qwen Code Desktop 0.33.1、内置 PowerShell 5.1。在项目目录运行（脚本是带 BOM 的 UTF-8，`-ExecutionPolicy Bypass` 用于绕过系统默认的脚本执行策略）：
+环境要求：**Windows 10/11**、已安装官方 **Qwen Code Desktop 0.33.1**。系统自带的 PowerShell 5.1 与 .NET Framework 4.x 即可。通常不需要管理员权限；如果 Qwen Code Desktop 装在受保护目录，或安装器提示无写入权限，请以管理员身份运行。
+
+### 方式一：一键安装器（推荐）
+
+1. 打开 [最新 Release](https://github.com/pdicctv/qwen-code-skin/releases/latest)，下载 [QwenCodeSkin-Setup.exe](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/QwenCodeSkin-Setup.exe)；想核对校验和可同时下载 [SHA256SUMS.txt](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/SHA256SUMS.txt)。
+2. 双击运行 `QwenCodeSkin-Setup.exe`。它会自动查找 Qwen Code Desktop 的 Web Shell；如果没找到，点「浏览…」选择安装目录或其中的 `runtime\qwen-code\lib\web-shell` 文件夹。
+3. 点「安装 / 更新皮肤」。默认勾选「安装完成后重新启动 Qwen Code Desktop（推荐）」；安装器显示进度和实时日志，结束时报告是否成功。
+4. 完成后点 Qwen Code 左下角的「皮肤」按钮，或按默认 `Ctrl + Shift + K` 打开换肤面板并选择主题。
+
+补充说明：
+
+- 安装器是单文件离线程序（.NET Framework WinForms），内嵌安装脚本、皮肤代码和素材，不联网；再次运行可更新已有安装。当前 Release 对应 **v2.0.0**。
+- exe 目前未做代码签名，Windows 首次运行可能弹出 SmartScreen 提示；请确认文件来自本仓库 Release，并用 `SHA256SUMS.txt` 核对 SHA-256。校验命令：`Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`。
+- 如果 Qwen Code 正在运行而你没有勾选自动重启，安装器会先确认；「若 10 秒内未退出，自动强制结束旧进程」可能丢失未保存内容，默认关闭。
+- 安装器也提供「卸载（恢复原版）」；详见下方「卸载」一节。
+- 无法运行 exe 或偏好手动操作时，使用下面的 zip / 脚本方式。
+
+### 方式二：zip + 脚本（适合手动安装 / 排查）
+
+从 [最新 Release](https://github.com/pdicctv/qwen-code-skin/releases/latest) 下载 [qwen-code-skin.zip](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/qwen-code-skin.zip) 并解压。在解压后的项目目录打开 PowerShell 运行（脚本是带 BOM 的 UTF-8，`-ExecutionPolicy Bypass` 用于绕过系统默认的脚本执行策略）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
@@ -102,13 +121,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AppRoot "D:\Apps\Qwen Code Desktop\runtime\qwen-code\lib\web-shell" -Restart
 ```
 
-安装脚本是幂等的：它先从 index.html 里清掉旧的 `QWEN_CODE_SKIN_START … END` 块，再在 `</head>` 所在行的行首写入新的块；原始字节（包括 `</head>` 前的两个空格缩进）保持不变，因此卸载可把 index.html 按字节还原（gzip 会重新压缩，只保证解压后内容一致）。
+安装脚本是幂等的：它先从 index.html 里清掉旧的 `QWEN_CODE_SKIN_START … END` 块，再在 `</head>` 所在行的行首写入新的块；原始字节（包括 `</head>` 前的两个空格缩进）保持不变，因此卸载可把 index.html 按字节还原（gzip 会重新压缩，只保证解压后内容一致）。安装前还会把无皮肤原版 `index.html` 备份到 `%USERPROFILE%\.qwen-code-skin\backup-before-install\index.html`。
 
 `install.ps1` 会把 `skin-vault.cjs` 和 `skinPack.js` 复制到 `%USERPROFILE%\.qwen-code-skin\server\`，用 Qwen Code 自带的 Node 从该稳定目录启动，并在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `QwenCodeSkinVault` 登录自启。同时它生成（或沿用）`%USERPROFILE%\.qwen-code-skin\vault-token`，把带令牌的 `vault-config.js` 写入 Web Shell。**装完后移动或删除下载仓库都不会影响自启动。**
 
 `-Restart` 会先请求 Qwen Code Desktop 正常退出并等待 10 秒；如果它仍未退出，默认不强杀，而是提示你手动完全退出后重开。要自动强杀旧进程请用 `-Restart -Force`（从旧版强杀行为迁移时可能用到）。装完手动完全退出并重新打开 Qwen Code Desktop 也可以。
 
-> **Qwen Code 更新后，官方会覆盖 `runtime\qwen-code\lib\web-shell\index.html`，皮肤入口会丢。** 再跑一遍 `install.ps1 -Restart` 就行；大版本如果改了前端类名，样式可能需要跟着调。
+### 升级 Qwen Code Desktop 之后
+
+> **Qwen Code 更新后，官方会覆盖 `runtime\qwen-code\lib\web-shell\index.html`，皮肤入口会丢。** 无论之前用哪种方式安装，重新运行一次安装器或 `install.ps1 -Restart` 即可恢复；大版本如果改了前端类名，样式可能需要跟着调。
+
+皮肤偏好和 DIY 皮肤数据不会因重装 / 升级 Qwen Code 而丢失：偏好保存在 Cookie 中，自定义皮肤在 `%USERPROFILE%\.qwen-code-skin\vault\`。
+
+### 常见问题
+
+- **安装器找不到 Qwen Code Desktop？** 点「浏览…」，选择 Qwen Code Desktop 的安装目录，或其中的 `runtime\qwen-code\lib\web-shell` 文件夹。
+- **SmartScreen / 杀毒软件拦截？** exe 当前未签名，可能出现提示；先确认它是从本仓库 Release 下载的，再核对 `SHA256SUMS.txt`。无法运行 exe 时改用方式二。
+- **安装成功但看不到皮肤？** 请完全退出并重新打开 Qwen Code Desktop（不是只关闭窗口）；然后点左下角「皮肤」或按默认 `Ctrl + Shift + K`。
+- **提示无写入权限？** 关闭安装器，右键 `QwenCodeSkin-Setup.exe` 选择「以管理员身份运行」，或检查 Qwen Code 安装目录的权限。
+- **提示本地皮肤仓库未连接 / DIY 不可用？** 内置 7 套主题不受影响；重新运行安装器或 `install.ps1`，并确认 Qwen Code 自带的 Node 可用、端口 `127.0.0.1:43177` 未被其他程序占用。
+- **升级需要先卸载旧版吗？** 不需要；安装器 / `install.ps1` 会覆盖更新现有皮肤，偏好保留。想回退到原版外观，用安装器的「卸载（恢复原版）」或 `uninstall.ps1`。
 
 ## 开发、校验与打包
 

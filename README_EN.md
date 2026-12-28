@@ -90,7 +90,26 @@ The "Copy AI authoring prompt" output follows the same rule (Chinese / English v
 
 ## Install / update
 
-Requirements: Windows 10/11, the official Qwen Code Desktop 0.33.1 installed, and the built-in PowerShell 5.1. Run from the project directory (the scripts are UTF-8 with BOM; `-ExecutionPolicy Bypass` bypasses the default script execution policy):
+Requirements: **Windows 10/11** with the official **Qwen Code Desktop 0.33.1** installed. The built-in PowerShell 5.1 and .NET Framework 4.x are sufficient. Administrator rights are usually not required; if Qwen Code Desktop is installed in a protected directory, or the installer reports that it lacks write permission, run the installer as administrator.
+
+### Option 1: one-click installer (recommended)
+
+1. Open the [latest Release](https://github.com/pdicctv/qwen-code-skin/releases/latest) and download [QwenCodeSkin-Setup.exe](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/QwenCodeSkin-Setup.exe). For checksum verification, also download [SHA256SUMS.txt](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/SHA256SUMS.txt).
+2. Double-click `QwenCodeSkin-Setup.exe`. It locates Qwen Code Desktop's Web Shell automatically; if it cannot find it, click "Browse…" and choose the installation directory or its `runtime\qwen-code\lib\web-shell` folder.
+3. Click "Install / Update skin". "Restart Qwen Code Desktop after installation (recommended)" is checked by default; the installer shows progress and live logs and reports success or failure when done.
+4. When it finishes, click the "Skin" button at the bottom-left of Qwen Code, or press the default `Ctrl + Shift + K`, then choose a theme.
+
+Notes:
+
+- The installer is a single offline executable (.NET Framework WinForms) with the install scripts, skin code, and assets embedded; it needs no network. Run it again to update an existing installation. The current Release is **v2.0.0**.
+- The exe is not code-signed yet, so Windows SmartScreen may warn on the first launch. Confirm the file came from this repository's Release and verify its SHA-256 against `SHA256SUMS.txt`. Check command: `Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`.
+- If Qwen Code is running and you have not enabled automatic restart, the installer asks for confirmation first. "Force-close old processes if they do not exit within 10 seconds" can lose unsaved work and is off by default.
+- The installer also provides "Uninstall (restore original look)"; see the "Uninstall" section below.
+- If you cannot run the exe or prefer a manual install, use the zip / script method below.
+
+### Option 2: zip + script (for manual installs / troubleshooting)
+
+Download [qwen-code-skin.zip](https://github.com/pdicctv/qwen-code-skin/releases/latest/download/qwen-code-skin.zip) from the [latest Release](https://github.com/pdicctv/qwen-code-skin/releases/latest) and extract it. In the extracted project directory, open PowerShell and run (the scripts are UTF-8 with BOM; `-ExecutionPolicy Bypass` bypasses the default script execution policy):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
@@ -102,13 +121,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AppRoot "D:\Apps\Qwen Code Desktop\runtime\qwen-code\lib\web-shell" -Restart
 ```
 
-The install script is idempotent: it first removes any old `QWEN_CODE_SKIN_START … END` block from index.html, then writes the new block at the start of the line containing `</head>`; the original bytes (including the two-space indentation before `</head>`) are preserved, so uninstall restores index.html byte-for-byte (gzip is compressed again, so only the decompressed content is guaranteed identical).
+The install script is idempotent: it first removes any old `QWEN_CODE_SKIN_START … END` block from index.html, then writes the new block at the start of the line containing `</head>`; the original bytes (including the two-space indentation before `</head>`) are preserved, so uninstall restores index.html byte-for-byte (gzip is compressed again, so only the decompressed content is guaranteed identical). Before installing, it also backs up the unskinned original `index.html` to `%USERPROFILE%\.qwen-code-skin\backup-before-install\index.html`.
 
 `install.ps1` copies `skin-vault.cjs` and `skinPack.js` to `%USERPROFILE%\.qwen-code-skin\server\` and starts them with Qwen Code's bundled Node from that stable directory, then writes `QwenCodeSkinVault` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for logon autostart. It also creates (or reuses) `%USERPROFILE%\.qwen-code-skin\vault-token` and writes a token-bearing `vault-config.js` into the Web Shell. **Moving or deleting the downloaded repository afterwards does not affect autostart.**
 
 `-Restart` asks Qwen Code Desktop to exit gracefully and waits 10 seconds; if it still has not exited, it does not force-kill by default and instead tells you to fully quit and reopen it manually. To force-kill the old process automatically, use `-Restart -Force` (useful when migrating from the older force-kill behaviour). You can also finish the install and fully quit and reopen Qwen Code Desktop manually.
 
-> **After a Qwen Code update, the official installer overwrites `runtime\qwen-code\lib\web-shell\index.html`, so the skin entry is lost.** Just run `install.ps1 -Restart` again; major versions that change frontend class names may also require style adjustments.
+### After upgrading Qwen Code Desktop
+
+> **After a Qwen Code update, the official installer overwrites `runtime\qwen-code\lib\web-shell\index.html`, so the skin entry is lost.** Whichever method you used before, just run the installer or `install.ps1 -Restart` again; major versions that change frontend class names may also require style adjustments.
+
+Skin preferences and DIY skin data survive reinstalling / upgrading Qwen Code: preferences live in cookies, and custom skins live in `%USERPROFILE%\.qwen-code-skin\vault\`.
+
+### Troubleshooting
+
+- **The installer cannot find Qwen Code Desktop?** Click "Browse…" and choose the Qwen Code Desktop installation directory, or its `runtime\qwen-code\lib\web-shell` folder.
+- **SmartScreen / antivirus warning?** The exe is currently unsigned, so a warning may appear. First confirm it came from this repository's Release, then verify it against `SHA256SUMS.txt`. If you cannot run the exe, use Option 2.
+- **Installed successfully but the skin does not show?** Fully quit and reopen Qwen Code Desktop (not just close the window), then click the bottom-left "Skin" button or press the default `Ctrl + Shift + K`.
+- **No write permission?** Close the installer, right-click `QwenCodeSkin-Setup.exe` and choose "Run as administrator", or check the permissions on the Qwen Code installation directory.
+- **Local skin vault offline / DIY unavailable?** The seven built-in themes still work. Re-run the installer or `install.ps1`, confirm Qwen Code's bundled Node is available, and check that port `127.0.0.1:43177` is not in use by another program.
+- **Do I need to uninstall the old version before upgrading?** No. The installer / `install.ps1` updates the existing skin in place and keeps preferences. To go back to the official look, use "Uninstall (restore original look)" in the installer or `uninstall.ps1`.
 
 ## Development, validation, and packaging
 
