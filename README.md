@@ -125,6 +125,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 
 ## 更新日志
 
+### v1.1.1（2026-12-28）
+
+- **适配 Qwen Code Desktop 0.33.1**：输入框玻璃卡片改用稳定的 `data-web-shell-composer-content` / `data-web-shell-composer` 属性，不再绑定哈希类名；`app-backup/index.html` 同步为 0.33.1 原版（LF），安装提示与 README 版本号同步更新。
+- **英文界面**：皮肤面板、DIY 区、按钮与提示文案支持英文，跟随 Qwen Code Desktop 的界面语言自动切换；优先级为系统设置 > 当前工作区 `.qwen/settings.json` > 用户 `~/.qwen/settings.json`，`auto` 回退系统语言，每次打开面板实时重读。
+- **主题文案英文版**：7 套内置主题的名称、副标题、角标、简介、欢迎语、开场文案与挂件台词均提供英文；DIY 皮肤包保持作者原文。
+- **README**：新增官方 Qwen Code Desktop 仓库与下载链接；补充界面语言说明。
+- 完整说明见 [v1.1.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v1.1.1)。
+
 ### v1.1.0（2026-12-28）
 
 - 修复 DIY 导入（`Origin: null` 鉴权）、`__QWEN_SKIN_TOKEN_ENGINE__` 对比度审计、`--qw-*` token、主题 `defaults` 与 `build.ps1` node 判空。
