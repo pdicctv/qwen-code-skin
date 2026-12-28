@@ -201,7 +201,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 - **安装脚本**：写入前刷新真正的无皮肤原版 `index.html` 备份；素材与 `vault-config.js` 先暂存并校验，再替换 `assets\qwen-skin`；`index.html` 与 `.gz` 原子写入，任一步失败自动回滚到安装前状态（包括已安装状态）。
 - **前端**：切回原版外观时撤掉全部由本皮肤写入的 `--ty-*`/`--qw-*` inline 变量，重新启用会恢复当前主题；Cookie 中的数值、枚举、布尔和热键统一校验（越界钳制、非法回退默认）；未知主题的 storage 事件不再误切默认主题；视差变量改写至皮肤图层且仅在变化时更新，ambient 在效果关闭/暂停时不再空转。
 - **DIY 与测试**：非 ASCII 皮肤名的回退 ID 追加稳定哈希，中文名不再互相覆盖；`test-roundtrip.ps1` 改为真实 UTF-8 写盘 + SHA-256 往返（校验无 BOM）；新增 `test-skinpack.cjs` 回归；`test-vault-auth.cjs` 扩至 79 项。
-- **说明**：单键全局热键（输入框内也触发）仍是用户确认的行为；其余审计项（如宿主 hashed CSS 选择器、部分性能/清理项、vault 的 CSP / 存储条数与长度上限 / SVG 校验、安装器同用户临时目录加固等）留待后续版本处理。
+- **说明**：其余审计项（如宿主 hashed CSS 选择器、部分性能/清理项、vault 的 CSP / 存储条数与长度上限 / SVG 校验、安装器同用户临时目录加固等）留待后续版本处理。
 
 #### 新功能与界面
 
