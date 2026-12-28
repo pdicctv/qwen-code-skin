@@ -1,3 +1,5 @@
+![qwencode 桌面美化](assets/QwenCode桌面换肤海报.png)
+
 # 千问大小姐 · Qwen Code 桌面换肤
 
 把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.32.0（Windows）** 的桌面皮肤。
