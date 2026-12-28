@@ -1,4 +1,6 @@
-<img width="1920" height="1088" alt="QwenCode桌面换肤海报" src="https://github.com/user-attachments/assets/fb322162-4e1f-4079-9a86-c6b1d8414ca1" />
+[简体中文](README.md) | [English](README_EN.md)
+
+<img width="1920" height="1088" alt="QwenCode桌面换肤海报" src="docs/images/poster.png" />
 
 # 千问大小姐 · Qwen Code 桌面换肤
 
@@ -16,15 +18,18 @@
 - 面板右下角 **「切回原版外观」** 立即还原官方 UI；「皮肤」按钮会保留（若开启了「隐藏皮肤按钮」，切换后仍保持隐藏，用左侧 ✿ 图标或默认 `Ctrl + Shift + K` 重新开启）。
 - `Esc` 关闭面板。默认 `Ctrl + Shift + K` 可随时重新打开（文字输入框里也能用；可在「快捷键绑定」中改键）。
 - **快捷键绑定**：默认 `Ctrl + Shift + K` 换肤面板、`Ctrl + Shift + H` 隐藏 / 显示界面、`Ctrl + Shift + ~` 隐藏 / 显示 ✿（需先开启「隐藏皮肤按钮」）。面板底部「快捷键绑定」可逐项点击重绑：任意按键组合都可以（含单键、Shift 组合、带或不带 Ctrl/Alt/Win；被 Windows 系统占用的组合可能无法生效），单键会在全局生效（输入时也会触发）；与其它动作重复也允许保存，按下时会同时触发所有匹配的动作并给出提示；录制时按 `Esc` 取消。也可「恢复默认快捷键」；自定义键位会被记住。
+
+<img width="1190" height="253" alt="快捷键绑定面板" src="docs/images/keyboard-shortcuts.png" />
+
 - `Ctrl + Shift + 0` 是千问插件原快捷键，在 Qwen Code 的 WebView2 里会被浏览器截走，所以这边不承诺该键；请用面板里的「切回原版外观」按钮。
 - **隐藏界面（专注模式）**：展开面板底部的「动效与视觉精调」→ 勾选「隐藏界面（专注模式）」（默认 `Ctrl + Shift + H`，可在「快捷键绑定」里改；设置项旁也标有该快捷键）。会隐藏 Qwen Code 主界面，只留下壁纸、落瓣、左下角「皮肤」按钮（隐藏了则显示 ✿ 图标）和底部提示。底部提示里的「显示 UI」按钮，或再按一次相同的快捷键，即可恢复。这个设置只在千问大小姐皮肤面板中，**不修改 Qwen Code 原生设置页**。
 - **隐藏「皮肤」按钮**：同一排开关里的「隐藏左下角『皮肤』按钮」可以把左下角按钮收起来，让壁纸完全无遮挡。收起后左侧图标栏里（设置齿轮的正上方）会显示一个 **✿** 小图标（不再带「皮肤」文字），点它即可打开换肤面板；按面板快捷键（默认 `Ctrl + Shift + K`）也可以，重新取消勾选即可恢复按钮。偏好会记住，切回原版外观后该按钮也保持隐藏。开启「隐藏皮肤按钮」后，按默认 **`Ctrl + Shift + ~`**（可在「快捷键绑定」中修改）可以把这枚 ✿ 也隐藏 / 恢复，勾选后设置项旁会出现这条小贴士；状态会记住（隐藏后仍可用面板快捷键打开面板；关闭「隐藏皮肤按钮」时该快捷键不触发）。
 
-<img width="1193" height="599" alt="主题" src="https://github.com/user-attachments/assets/3cd34456-3605-4752-a0e7-6849563a2385" />
+<img width="1176" height="433" alt="主题" src="docs/images/themes.png" />
 
 - **DIY 自定义皮肤包**：面板顶部「自定义与外部皮肤包（DIY）」现在提供三个入口：`复制 AI 制作提示词`（复制生成 `.qwskin.zip` 的完整提示词，发给千问 / Claude Code / Codex / Antigravity 等任意 AI）、`↑ 导入皮肤包`（选择 `.qwskin.zip` / `.zip` / `.json`）、`粘贴 JSON`（把 AI 输出的皮肤包 JSON 粘贴到展开的文本框，点「解析并预览」或按 `Ctrl+Enter` 导入）。也可以直接把皮肤包文件拖到 DIY 区域，拖入时会出现高亮提示。导入后会自动启用并出现在主题网格中（带 `DIY ·` 角标），重启后仍可使用。自定义皮肤卡片左上角有「删除」按钮，确认后会从本地仓库移除；若删的是当前主题，会自动回退到内置主题。皮肤包里的 `defaults`（壁纸透明度、对齐、圆角等）会在切换 / 导入该主题时生效；`--ty-*` 与 `--qw-*` token 都会写入页面根元素（切换主题时会清掉上一套主题多出来的 token）。自定义皮肤保存在 `%USERPROFILE%\.qwen-code-skin\vault\`；本地仓库在 `127.0.0.1:43177`，只接受带安装令牌的 Qwen Code 页面请求。`install.ps1` 会把服务文件复制到 `%USERPROFILE%\.qwen-code-skin\server\` 并从该稳定目录启动，同时写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\QwenCodeSkinVault` 登录自启（所以之后移动下载仓库不影响自启动）。DIY 不可用（服务未启动或令牌失效）时面板会提示「本地皮肤仓库未连接或令牌失效」；如果页面加载时服务尚未启动，打开面板会自动重探一次并重连，无需刷新页面。
 
-<img width="1167" height="155" alt="DIY" src="https://github.com/user-attachments/assets/2e424360-7895-4670-a0a1-1c968818afc4" />
+<img width="1167" height="155" alt="DIY" src="docs/images/diy.png" />
 
 ## 界面语言（随 Qwen Code Desktop / 系统生效）
 
@@ -34,9 +39,9 @@
 2. **系统语言**——桌面未设置 `general.language` 时，按 `navigator.language` 判定（`zh` 开头 → 中文，否则英文）。
 3. 桌面与系统语言都读不到时的兜底：英文。
 
-   <img width="580" height="146" alt="cn" src="https://github.com/user-attachments/assets/bdf9ec9e-cdfd-4a4c-a09c-59b96fa5da62" />
+   <img width="580" height="146" alt="cn" src="docs/images/language-cn.png" />
 
-   <img width="577" height="159" alt="en" src="https://github.com/user-attachments/assets/55956efe-5a5e-44fa-94d9-755b21dd2f61" />
+   <img width="577" height="159" alt="en" src="docs/images/language-en.png" />
 
 「复制 AI 制作提示词」按同一判定输出中 / 英版本。内置 7 套主题的名称、副标题、角标、简介、欢迎语、开场文案与挂件台词均提供英文文案（`qwen-skin.js` 的 `THEME_EN`）；DIY 皮肤包的内容按作者原文显示，不自动翻译。
 
@@ -46,17 +51,17 @@
 - **点击特效**：点击页面（换肤面板外）出现一道单层扩散涟漪和主题色粒子爆发。
 - **环境动效**：壁纸默认 30 秒缓慢「呼吸」缩放，默认 1.035 ↔ 1.125；可在「动效与视觉精调」的「背景呼吸缩放」滑杆调节呼吸幅度（0–20%，默认 9%，对应额外放大 0.09；0% 时保持静态基准 1.035），也可用「背景呼吸速度」滑杆调节呼吸速度（0.2–3.0×，默认 1.0×，周期 = 30 秒 ÷ 速度倍数）。极光 7.5 秒脉动；背景花瓣直接使用千问插件原版 `ambientEngine.js` 的 sakura 设置（原版花瓣 sprite、30 粒、3 色、cursor 轻推 / 摇摆 / 旋转 / 循环重生），不再用自绘的「右上→左下」风场。颜色全部取自当前主题的 `particleTheme`。
 
-   <img width="600" height="300" alt="动态演示" src="https://github.com/user-attachments/assets/499693b7-ee91-4d2d-8121-740d06e89218" />
+   <img width="600" height="300" alt="动态演示" src="docs/images/motion-demo.gif" />
 
 - **全屏开场**：启动 Qwen Code 时展示当前主题的立绘 + 角标 + 大标题 + 欢迎语，约 5 秒自动退场；点任意处或 `Esc` 可跳过。默认每次启动播放一次；可改为每日首次 / 每次刷新 / 关闭，也可在面板里「▶ 试播开场动画」。竖幅立绘保持居中漂浮；16:9 宽幅立绘全屏铺满并从左侧渐隐到文案下。
 
-<img width="1920" height="1001" alt="Qwencode封面图" src="https://github.com/user-attachments/assets/ccd524d9-b19f-4d11-9a72-724517f44abf" />
+<img width="1920" height="1001" alt="Qwencode封面图" src="docs/images/cover.png" />
 
 - **右下角陪伴挂件**：隐藏 / Q 版 / 正比立绘三态；点一下会随机说当前主题 `mascotLines` 里的一句台词。看板娘可直接拖动位置（限制在窗口内），鼠标滚轮在挂件上缩放（每档 5%），也可用「看板娘大小」滑杆（50–150%）；位置、大小会被记住。
 - **动效与视觉精调**（换肤面板底部展开）：6 个开关（点击鼠标特效、背景粒子与鼠标光轨、2.5D 视差与呼吸活感、启动全屏开场动画、隐藏界面（专注模式）、隐藏左下角「皮肤」按钮）；10 个滑杆（壁纸透明度 10–100%、景深模糊 0–14px、背景呼吸缩放 0–20%（默认 9%）、背景呼吸速度 0.2–3.0×（默认 1.0×）、侧栏与输入框毛玻璃不透明度 45–98%、用户消息气泡（对话框）透明度 10–100%（默认 80%）、居中阅读保护柔雾 0–100%、壁纸横向构图对齐 20–100%、挂件透明度 20–100%、看板娘大小 50–150%（默认 100%））；组件圆角气质（柔和萌系 / 经典平衡 / 机能直角）；右下角挂件形态（隐藏 / Q 版 / 正比立绘）；开场播放频次（每次启动 / 每日首次 / 每次刷新）；「试播开场动画」和「恢复默认参数」（恢复为当前主题的 `defaults`）。
 - 所有偏好存在 Cookie 里，重启 Qwen Code 后保留；点「切回原版外观」只关皮肤，不丢偏好。皮肤关闭或系统开启「减少动画」时动效自动停止，不占用后台循环。
 
-<img width="1199" height="513" alt="菜单选项" src="https://github.com/user-attachments/assets/4ca1dd7f-e1e0-4993-8fa4-99d46bd0287c" />
+<img width="1175" height="575" alt="菜单选项" src="docs/images/menu.png" />
 
 ## 包里有什么
 
@@ -69,16 +74,19 @@
 | `assets/themes/<id>/` | 每套主题专属的 `wallpaper.jpg`（7 张） |
 | `assets/shared/` | 去重后的立绘共 5 张：`mascot-chibi.png`（Q 版，7 套共用）、`mascot-fullbody.png`、`mascot-fullbody-alt.png`、`intro-porcelain.png`、`intro-velvet.jpg` |
 | `skinPack.js` | 千问原版皮肤包解析 / 验证器（支持 `.qwskin.zip` / `.json`） |
-| `skin-vault.cjs` | 本地 DIY 皮肤仓库（`127.0.0.1:43177`）：导入、删除、跨重启保存自定义皮肤；校验 Host / Origin / Referer 与安装令牌 |
-| `install.ps1` | 生成 index.html / gzip、复制皮肤文件、生成 vault 令牌和 `vault-config.js`、把 vault 服务装到固定目录并写入登录自启；`-Restart` 优先正常重启，`-Force` 才强杀 |
+| `skin-vault.cjs` | 本地 DIY 皮肤仓库（`127.0.0.1:43177`）：导入、删除、跨重启保存自定义皮肤；原子写入 `themes.json`，损坏文件会先隔离保护；校验 Host / Origin / Referer 与安装令牌 |
+| `install.ps1` | 生成 index.html / gzip、复制皮肤文件、生成 vault 令牌和 `vault-config.js`、把 vault 服务装到固定目录并写入登录自启；先刷新无皮肤原版备份，素材暂存后与页面一起切换、失败回滚；`-Restart` 优先正常重启，`-Force` 才强杀 |
 | `uninstall.ps1` | 字节级还原 index.html 并重建 gzip，删掉皮肤文件、vault 自启动项和安装时生成的稳定副本（自定义皮肤数据保留） |
 | `html-patch.ps1` | 安装/卸载共用的 HTML 皮肤块插入、移除函数（按行插入，保证字节级可逆） |
-| `test-roundtrip.ps1` | 自动校验：原版 index.html 经安装 → 卸载 → 与原文件 SHA-256 一致，重复安装不漂移 |
-| `test-vault-auth.cjs` | 自动校验：vault 的令牌、Host、Origin、Referer 检查，导入→删除往返（含 defaults 透传），以及旧的 GET `/delete` 仍返回 404 |
+| `test-roundtrip.ps1` | 自动校验：原版 index.html（LF/CRLF 两变体）经真实 UTF-8 写盘，安装 → 卸载后与原文件 SHA-256 一致；重复安装哈希一致，写盘无 BOM |
+| `test-vault-auth.cjs` | 自动校验：vault 的令牌、Host、Origin、Referer 检查，导入→删除往返（含 defaults 透传），畸形请求/端口占用/存储损坏与写盘失败保护，以及旧的 GET `/delete` 仍返回 404 |
+| `test-skinpack.cjs` | 自动校验：非 ASCII 皮肤名的回退 ID 唯一且稳定，普通 ASCII slug 不变 |
 | `locate.ps1` | 自动定位 Qwen Code Desktop 的 Web Shell（注册表卸载信息 + 常见安装目录） |
 | `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.33.1，LF 换行），用作往返自检参考 |
 | `validate.cjs` | 零依赖静态校验：JS 语法、CSS 括号、7 套主题素材引用、孤立素材 / 重复素材 / BOM 检查 |
-| `build.ps1` | 一键校验 → 可选安装 → 重建工作区根目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
+| `build.ps1` | 一键校验 → 可选安装 → 重建仓库上级目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
+| `installer/` | 一键安装器源码（C# WinForms）：内嵌皮肤 payload、`build-installer.ps1`、图标与 [说明](installer/README.md)；生成单文件 `QwenCodeSkin-Setup.exe`（输出到仓库外） |
+| `docs/images/` | README 文档配图（9 张，约 4.5 MiB，含快捷键绑定界面）；不参与皮肤运行 |
 
 ## 安装 / 更新
 
@@ -122,7 +130,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 也可以只跑 `node validate.cjs`。它会检查 `themes.js` 里 7 套主题的 `wallpaperImage / introImage / mascotImage / mascotFull`
 是否都存在、是否还有没被引用的素材、是否有内容重复的素材，以及 PowerShell 脚本是否带 UTF-8 BOM。
 `build.ps1` 优先使用 Qwen Code Desktop 自带的 Node，找不到时回退到 PATH 里的 `node`。
-`build.ps1` 在安装前还会自动运行 `test-roundtrip.ps1`（HTML 注入/卸载字节级往返）和 `test-vault-auth.cjs`（vault 令牌与来源校验）；任何一步失败都不会继续安装。
+`build.ps1` 在安装前还会自动运行 `test-skinpack.cjs`（DIY 皮肤 ID 唯一性）、`test-roundtrip.ps1`（真实 UTF-8 写盘的 HTML 注入/卸载 SHA-256 往返）和 `test-vault-auth.cjs`（vault 鉴权、孤立端口/畸形请求/存储写盘保护等）；任何一步失败都不会继续安装。
+
+### 构建一键安装器
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
+```
+
+脚本会先跑 `build.ps1 -NoZip`，再用 .NET Framework 的 `csc.exe` 生成自包含的单文件 `QwenCodeSkin-Setup.exe`（内嵌安装/卸载脚本、皮肤代码与素材共 22 个文件），默认输出到仓库上级目录的 `dist\QwenCodeSkin-Setup.exe`。加 `-SkipValidate` 可跳过仓库校验。详见 [installer/README.md](installer/README.md)。
+
+安装器默认以当前用户权限运行（不主动弹 UAC）、不联网，支持自动定位 Qwen Code Desktop、安装/更新、卸载并恢复原版外观、可选完成后重启；无写入权限时会提示以管理员身份运行。exe 目前未做代码签名，分发给他人时可能遇到 Windows SmartScreen 提示。
 
 ## 卸载
 
@@ -134,14 +152,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 
 ## 实现方式
 
-- `install.ps1` 在 `index.html` 的 `</head>` 行前（行首）整行添加皮肤入口（`qwen-skin.css`、`themes.js`、`qwen-skin-ambient.js`、`skinPack.js`、`qwen-skin.js`，以及运行时生成的 `vault-config.js`），并把 `assets\qwen-skin\` 整棵复制进 Web Shell（`themes/<id>/wallpaper.jpg` 与 `shared/*`）；**不碰 Qwen Code 的 JS 业务代码**。服务器优先发 `index.html.gz`，所以脚本每次都同步重新压缩。同时把 vault 服务复制到稳定目录并启动、生成访问令牌和登录自启。
-- vault 的所有接口都要求 `?token=<64 位十六进制>`；服务只监听 `127.0.0.1:43177`，还会检查 `Host`，并要求请求里的 `Origin`/`Referer`（若有）必须是本机 `http://127.0.0.1:<port>` 或 `localhost` 页面。少数 WebView 请求不带这两个头时，页面会把自身 loopback origin 放在 `origin` 查询参数中，服务端校验后才用于 `postMessage` 目标（不再使用 `"*"` 通配）。Qwen Code 的 `Referrer-Policy: no-referrer` 会让 Chromium 在跨端口表单 POST 时发出 `Origin: null`；vault 把 `null` 视同缺失，仍要求安装令牌且页面回传的 loopback `origin` 合法。删除皮肤走同样需要令牌与本机来源校验的 `POST /delete`；旧的、会改变状态的 GET `/delete` 仍返回 404。
-- CSS 全部 scope 在 `html.qwen-skinned` 下；关掉皮肤时只移除这一个 class，官方外观原样恢复。
+- `install.ps1` 在 `index.html` 的 `</head>` 行前（行首）整行添加皮肤入口（`qwen-skin.css`、`themes.js`、`qwen-skin-ambient.js`、`skinPack.js`、`qwen-skin.js`，以及运行时生成的 `vault-config.js`），并把 `assets\qwen-skin\` 整棵复制进 Web Shell（`themes/<id>/wallpaper.jpg` 与 `shared/*`）；**不碰 Qwen Code 的 JS 业务代码**。服务器优先发 `index.html.gz`，所以脚本每次都同步重新压缩。同时把 vault 服务复制到稳定目录并启动、生成访问令牌和登录自启。写入前会刷新无皮肤原版 `index.html` 备份到 `%USERPROFILE%\.qwen-code-skin\backup-before-install\index.html`；素材与 `vault-config.js` 先暂存、校验，随后与 `index.html` / `.gz` 一起切换，失败回滚。
+- vault 的所有接口都要求 `?token=<64 位十六进制>`；服务只监听 `127.0.0.1:43177`，还会检查 `Host`，并要求请求里的 `Origin`/`Referer`（若有）必须是本机 `http://127.0.0.1:<port>` 或 `localhost` 页面。少数 WebView 请求不带这两个头时，页面会把自身 loopback origin 放在 `origin` 查询参数中，服务端校验后才用于 `postMessage` 目标（不再使用 `"*"` 通配）。Qwen Code 的 `Referrer-Policy: no-referrer` 会让 Chromium 在跨端口表单 POST 时发出 `Origin: null`；vault 把 `null` 视同缺失，仍要求安装令牌且页面回传的 loopback `origin` 合法。删除皮肤走同样需要令牌与本机来源校验的 `POST /delete`；旧的、会改变状态的 GET `/delete` 仍返回 404。store 写入采用临时文件 + fsync + 原子替换，损坏的 `themes.json` 会隔离保留、写盘失败不改变内存状态；`/ping` 在写入被锁定时会带上 `locked` / `storeError`。
+- CSS 全部 scope 在 `html.qwen-skinned` 下；关掉皮肤时移除这一个 class，同时撤掉本皮肤写过的 `--ty-*` / `--qw-*` inline 变量，官方外观原样恢复。
 - 持久化用 Cookie（localhost Cookie 不区分端口）而不是 localStorage（每个随机端口一份），并用 localStorage 兜底。
 - 兼容浅色 / 深色两套主题 palette；7 套里「云间茶会」「墨韵宣纸」为 light。
 - 界面语言在 `qwen-skin.js` 由 `syncLanguage(deskCode)` 统一裁决：桌面 `general.language`（用户 + 当前工作区合并后的值；安装快照 + vault `/boot` 实时值，`auto` 视为未指定）优先，`navigator.language` 兜底；`STR` 字典每键存 `[中文, 英文]` 二元组，`L()` / `LT()`（带占位符）取词，同时把 `<html>` 写成 `data-qs-lang="zh|en"`，CSS 中含中文 `content` 的规则各配一条 `[data-qs-lang="en"]` 覆盖。每次打开面板会重取 `/boot`；带回的语言与当前不同时热重建面板文案（`modalInner` + `bindPanelNodes`），不必重开页面。
 
 ## 更新日志
+
+### v2.0.0（2026-12-29）
+
+#### 安全与可靠性加固
+
+- **vault 服务**：畸形请求目标返回 400 且不会让进程崩溃；端口被占用时明确以退出码 1 失败，不向占用者发送访问令牌；`themes.json` 改为临时文件 + fsync + 原子替换，损坏的存储会隔离为 `themes.json.corrupt-<时间戳>` 保留现场（无法隔离或读取时停止写入）；导入/删除只在写盘成功后更新内存，失败时内存与页面结果不变。
+- **安装脚本**：写入前刷新真正的无皮肤原版 `index.html` 备份；素材与 `vault-config.js` 先暂存并校验，再替换 `assets\qwen-skin`；`index.html` 与 `.gz` 原子写入，任一步失败自动回滚到安装前状态（包括已安装状态）。
+- **前端**：切回原版外观时撤掉全部由本皮肤写入的 `--ty-*`/`--qw-*` inline 变量，重新启用会恢复当前主题；Cookie 中的数值、枚举、布尔和热键统一校验（越界钳制、非法回退默认）；未知主题的 storage 事件不再误切默认主题；视差变量改写至皮肤图层且仅在变化时更新，ambient 在效果关闭/暂停时不再空转。
+- **DIY 与测试**：非 ASCII 皮肤名的回退 ID 追加稳定哈希，中文名不再互相覆盖；`test-roundtrip.ps1` 改为真实 UTF-8 写盘 + SHA-256 往返（校验无 BOM）；新增 `test-skinpack.cjs` 回归；`test-vault-auth.cjs` 扩至 79 项。
+- **说明**：单键全局热键（输入框内也触发）仍是用户确认的行为；其余审计项（如宿主 hashed CSS 选择器、部分性能/清理项、vault 的 CSP / 存储条数与长度上限 / SVG 校验、安装器同用户临时目录加固等）留待后续版本处理。
+
+#### 新功能与界面
+
+- **快捷键绑定完全放开**：面板底部新增「快捷键绑定」，可重绑「打开 / 关闭换肤面板」「隐藏 / 显示界面」「隐藏 / 显示 ✿」三个动作（默认 `Ctrl + Shift + K`、`Ctrl + Shift + H`、`Ctrl + Shift + ~`）。任意按键组合均可（单键、Shift、Ctrl / Alt / Win；被 Windows 系统占用的组合可能无法生效）；允许与其它动作重复，保存时会给出重复提示，按下时同时触发所有匹配动作；录制时按 `Esc` 取消，也可一键「恢复默认快捷键」；自定义键位会保存，界面提示同步更新。
+- **✿ 隐藏热键与小贴士**：隐藏 ✿ 的默认快捷键改为 `Ctrl + Shift + ~`，仅在开启「隐藏皮肤按钮」后生效；勾选后设置项下方会显示当前按键的小贴士。
+- **背景呼吸可调**：新增「背景呼吸缩放」滑杆（0–20%，默认 9%；0% 为静态 1.035）和「背景呼吸速度」滑杆（0.2–3.0×，默认 1.0×；周期 = 30 秒 ÷ 速度倍数）。
+- **看板娘可拖动和缩放**：可直接拖动位置（限制在窗口内），在挂件上滚轮缩放（每档 5%），或用「看板娘大小」滑杆（50–150%）调整；位置和大小会被记住，点击说话保留。
+- **界面与文档**：动效与视觉精调区的滑杆增至 10 个；README 配图统一存放到 `docs/images/` 并使用仓库内相对路径引用；新增英文版 README（`README_EN.md`）。
+- **一键安装器**：新增 `installer/` 源码与单文件 `QwenCodeSkin-Setup.exe` 构建脚本（见 `installer/build-installer.ps1`）；自动定位 Qwen Code Desktop，支持安装 / 更新、卸载恢复原版外观、可选完成后重启与实时日志。资源内嵌、不联网，默认以当前用户权限运行（不主动弹 UAC），当前未做代码签名。
+
+完整说明见 [v2.0.0 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.0)。
 
 ### v1.1.1（2026-12-28）
 

@@ -1,0 +1,208 @@
+[简体中文](README.md) | **English**
+
+<img width="1920" height="1088" alt="Qwen Code Desktop skin poster" src="docs/images/poster.png" />
+
+# Lady Qwen · Qwen Code Desktop Skins
+
+A desktop skin for the **official Qwen Code Desktop 0.33.1 (Windows)**, porting the seven theme asset sets from [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin) (the Qwen desktop skin plugin, `.qianwen-skins` v1.1.0).
+
+Official Qwen Code Desktop repository: [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) · Download: [latest Qwen Code Desktop](https://github.com/QwenLM/qwen-code/releases/tag/desktop-latest).
+
+> Unofficial project; not affiliated with Qwen / Alibaba. It modifies Qwen Code Desktop's Web Shell assets locally, so you may need to reinstall the skin after upgrading Qwen Code. The bundled `uninstall.ps1` restores the official look.
+
+## How to use it right now
+
+- Click the round **"Skin"** avatar button at the bottom-left of Qwen Code (or press the default `Ctrl + Shift + K`) to open the skin panel. The button used to be fixed at the bottom-right and could cover the composer; it now lives at the bottom-left.
+- Seven themes: Velvet Veil, Porcelain Starlight, Cloud Milk-Tea, Neon Cyber, Sakura Twilight, Ink & Jade, and Amber Atelier. Wallpapers, intro portraits, chibi avatars, and chibi / full-body artwork all come from the original Qwen skin plugin assets; the color palettes, badges, welcome messages, intro copy, and mascot lines also come from the original themes. The round avatar on the bottom-left "Skin" button now correctly shows the active theme's chibi portrait (fixing an earlier fallback that cropped the wallpaper). The wide intro art (Velvet Veil, Porcelain Starlight) is now full-bleed and fades into the copy instead of showing as a rectangular card; intro titles no longer wrap, and the bottom skip hint is back on screen.
+- Velvet Veil is used by default. Clicking a card switches instantly, and **the current selection is remembered** (in a browser cookie, so it survives Qwen Code's port change on every restart).
+- The **"Switch to default look"** button at the bottom-right of the panel immediately restores the official UI; the "Skin" button stays (if "Hide the bottom-left 'Skin' button" is enabled, it stays hidden after switching as well; bring it back with the ✿ icon on the left or the default `Ctrl + Shift + K`).
+- `Esc` closes the panel. The default `Ctrl + Shift + K` reopens it at any time (it works while typing in a text field too; you can rebind it under "Keyboard shortcuts").
+- **Keyboard shortcuts**: defaults are `Ctrl + Shift + K` for the skin panel, `Ctrl + Shift + H` to hide / show the interface, and `Ctrl + Shift + ~` to hide / show the ✿ icon (requiring "Hide the bottom-left 'Skin' button"). The "Keyboard shortcuts" section at the bottom of the panel lets you click each shortcut to rebind it: any key combination is accepted (including single keys, Shift-only combos, and combos with or without Ctrl/Alt/Win; combos reserved by Windows may not reach the app), single keys act globally (they fire while typing too), duplicate bindings are allowed — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` to cancel while recording. Use "Reset shortcuts" to restore the defaults; custom bindings are remembered.
+
+<img width="1190" height="253" alt="Keyboard shortcuts panel" src="docs/images/keyboard-shortcuts.png" />
+
+- `Ctrl + Shift + 0` is the original Qwen plugin shortcut, but it is captured by the browser inside Qwen Code's WebView2, so this project does not promise it; use the "Switch to default look" button in the panel instead.
+- **Hide interface (focus mode)**: expand "Motion & visual fine-tuning" at the bottom of the panel → check "Hide interface (focus mode)" (default `Ctrl + Shift + H`, rebindable under "Keyboard shortcuts"; the shortcut is also shown next to the toggle). This hides Qwen Code's main UI, leaving only the wallpaper, falling petals, the bottom-left "Skin" button (or the ✿ icon if the button is hidden), and the bottom hint. Use the "Show UI" button in the bottom hint, or press the same shortcut again, to bring it back. This setting lives only in the Lady Qwen skin panel and **does not modify Qwen Code's native settings page**.
+- **Hide the "Skin" button**: the "Hide the bottom-left 'Skin' button" toggle in the same row tucks the bottom-left button away for a completely unobstructed wallpaper. When hidden, a small **✿** icon appears in the left icon rail (just above the settings gear) without the word "Skin"; click it to open the skin panel, or use the panel shortcut (default `Ctrl + Shift + K`); uncheck the toggle to restore the button. The preference is remembered, and the button stays hidden after switching to the default look. With the button hidden, the default **`Ctrl + Shift + ~`** (rebindable under "Keyboard shortcuts") hides / restores this ✿ icon; when the toggle is checked, a tip appears next to it with the current shortcut. The state is remembered (the panel shortcut still opens the panel while the icon is hidden; the ✿ shortcut does nothing when "Hide the bottom-left 'Skin' button" is off).
+
+<img width="1176" height="433" alt="Theme gallery" src="docs/images/themes.png" />
+
+- **DIY custom skin packs**: the "Custom & external skin packs (DIY)" area at the top of the panel offers three entry points: "Copy AI authoring prompt" (copies a complete prompt for generating a `.qwskin.zip`, ready to send to Qwen / Claude Code / Codex / Antigravity or any other AI), "＋ Import skin pack" (choose `.qwskin.zip` / `.zip` / `.json`), and "Paste JSON" (paste AI-generated skin-pack JSON into the expanded box, then use "Parse & preview" or `Ctrl+Enter` to import). You can also drag a skin pack directly onto the DIY area; it highlights while dragging. After import it is applied automatically and appears in the theme grid with a `DIY ·` badge, and it remains available after restarts. Custom skin cards have a "Delete" button in the top-left corner; after confirmation the pack is removed from the local vault. If you delete the active theme, it falls back to a built-in theme. A pack's `defaults` (wallpaper opacity, alignment, corner style, etc.) apply when switching to or importing that theme; both `--ty-*` and `--qw-*` tokens are written to the page root (switching themes clears tokens left over from the previous theme). Custom skins are stored in `%USERPROFILE%\.qwen-code-skin\vault\`; the local vault listens on `127.0.0.1:43177` and only accepts Qwen Code page requests carrying the install token. `install.ps1` copies the server files to `%USERPROFILE%\.qwen-code-skin\server\` and starts them from that stable directory, and writes `QwenCodeSkinVault` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for logon autostart (so moving or deleting the downloaded repository later does not break autostart). When DIY is unavailable (service not running or token invalid), the panel shows "Local skin vault is offline or the token is invalid — re-run install.ps1." If the service was not running when the page loaded, opening the panel rechecks and reconnects once, with no page refresh needed.
+
+<img width="1167" height="155" alt="DIY custom skin packs" src="docs/images/diy.png" />
+
+## UI language (follows Qwen Code Desktop / the system)
+
+The skin UI detects its language automatically using the following priority; there is no manual switch (none is needed):
+
+1. **Qwen Code Desktop's UI language** — Qwen Code's merged `general.language` setting (the same as `/language ui` or Language on the settings page; built-in locales `en / zh-CN / zh-TW / ru / ar`; precedence: system settings > current workspace `.qwen/settings.json` > user `~/.qwen/settings.json` > default `auto`). Qwen Code Desktop's settings page usually writes the selection into the **workspace** settings, so both places are read; `auto` or an empty value counts as unset. `zh*` displays Chinese; anything else displays English. A snapshot is stored in `vault-config.js` at install time; after that, every time the skin panel opens, the local vault **re-reads the merged value in real time**. Changing the desktop language and reopening the panel takes effect immediately — no skin reinstall needed.
+2. **System language** — when the desktop has no `general.language`, the skin uses `navigator.language` (`zh*` → Chinese, otherwise English).
+3. Fallback when neither the desktop nor the system language is available: English.
+
+   <img width="580" height="146" alt="Chinese UI" src="docs/images/language-cn.png" />
+
+   <img width="577" height="159" alt="English UI" src="docs/images/language-en.png" />
+
+The "Copy AI authoring prompt" output follows the same rule (Chinese / English versions). English names, subtitles, badges, descriptions, welcome messages, intro copy, and mascot lines are provided for the seven built-in themes (`THEME_EN` in `qwen-skin.js`); DIY skin packs display the author's original text and are not machine-translated.
+
+## Cursor tracking, motion, and adjustable options
+
+- **Cursor tracking**: moving the pointer makes the wallpaper and soft glow drift slightly in 2.5D parallax; along the cursor trail, the active theme's falling petals / stardust / gold foil are sprinkled. **There is no cursor halo** (the glow circle has been completely removed).
+- **Click effects**: clicking the page (outside the skin panel) produces a single expanding ripple and a theme-colored particle burst.
+- **Ambient motion**: the wallpaper slowly "breathes" every 30 seconds by default, scaling between 1.035 ↔ 1.125. Use "Wallpaper breathing zoom" under "Motion & visual fine-tuning" to adjust the amplitude (0–20%, default 9%, corresponding to 0.09 extra zoom; at 0% it stays at the static baseline of 1.035), and "Wallpaper breathing speed" to adjust the speed (0.2–3.0×, default 1.0×; period = 30 seconds ÷ speed multiplier). The aurora pulses every 7.5 seconds; background petals use the original `ambientEngine.js` sakura setup from the Qwen plugin (original petal sprites, 30 particles, 3 colors, cursor nudging / sway / spin / loop-and-respawn), instead of the old hand-drawn top-right→bottom-left wind field. All colors come from the active theme's `particleTheme`.
+
+   <img width="600" height="300" alt="Motion demo" src="docs/images/motion-demo.gif" />
+
+- **Full-screen intro**: launching Qwen Code shows the active theme's portrait + badge + large title + welcome message, then dismisses after about 5 seconds; click anywhere or press `Esc` to skip. It plays once per launch by default; you can change it to once a day / every refresh / off, or click "▶ Preview intro animation" in the panel. Tall portraits remain centered and floating; 16:9 wide portraits are full-bleed and fade from the left into the copy.
+
+<img width="1920" height="1001" alt="QwenCode cover image" src="docs/images/cover.png" />
+
+- **Bottom-right companion mascot**: three states — Hidden / Chibi / Full-body; click it and it says a random line from the active theme's `mascotLines`. You can drag the mascot's position directly (clamped to the window), resize it with the mouse wheel over the mascot (5% per step), or use the "Mascot size" slider (50–150%); its position and size are remembered.
+- **Motion & visual fine-tuning** (expand at the bottom of the skin panel): 6 toggles (Click sparkles, Ambient particles & cursor trail, 2.5D parallax & breathing motion, Full-screen intro on startup, Hide interface (focus mode), Hide the bottom-left "Skin" button); 10 sliders (Wallpaper opacity 10–100%, Wallpaper depth blur 0–14px, Wallpaper breathing zoom 0–20% (default 9%), Wallpaper breathing speed 0.2–3.0× (default 1.0×), Sidebar & input frosted glass 45–98%, Message bubble opacity 10–100% (default 80%), Center reading scrim 0–100%, Wallpaper horizontal framing 20–100%, Mascot opacity 20–100%, Mascot size 50–150% (default 100%)); Corner style (Soft & cute / Classic balance / Sharp tech); Bottom-right companion mascot (Hidden / Chibi / Full-body); Intro playback (Every launch / Once a day / Every refresh); "Preview intro animation" and "Reset to defaults" (restore the current theme's `defaults`).
+- All preferences are stored in cookies and persist across a Qwen Code restart; "Switch to default look" only disables the skin and does not lose preferences. When the skin is off or the system has reduced motion enabled, animations stop automatically and no background loops are kept running.
+
+<img width="1175" height="575" alt="Panel options" src="docs/images/menu.png" />
+
+## What's in the package
+
+| File | Purpose |
+| --- | --- |
+| `qwen-skin.css` | Skin styles: wallpaper layer, frosted sidebar, translucent composer card, gradient headings, wallpaper breathing / aurora animation, variables for all 7 themes, skin panel, fine-tuning widgets, full-screen intro, companion mascot, skin button, and three corner styles |
+| `qwen-skin-ambient.js` | The original Ambient Engine from the Qwen plugin (ported as-is, 18.6 KB): original sakura petal lifecycle, cursor nudging, sway and spin; drives the ambient background particles |
+| `qwen-skin.js` | Theme switching, skin panel, fine-tuning widgets, Cookie persistence, skin button, pointer parallax / trailing particles / click ripples, full-screen intro and mascot interaction; passes the active theme's `particleTheme` and toggles to the original Ambient Engine |
+| `themes.js` | Metadata for 7 themes generated from Qwen's `skin.json` (names, subtitles, badges, welcome messages, intro copy, mascot lines, `--ty-*` color tokens); the three asset fields point to deduplicated relative paths |
+| `assets/themes/<id>/` | One `wallpaper.jpg` per theme (7 files) |
+| `assets/shared/` | Five deduplicated portraits: `mascot-chibi.png` (chibi, shared by all 7 themes), `mascot-fullbody.png`, `mascot-fullbody-alt.png`, `intro-porcelain.png`, `intro-velvet.jpg` |
+| `skinPack.js` | Qwen's original skin-pack parser / validator (supports `.qwskin.zip` / `.json`) |
+| `skin-vault.cjs` | Local DIY skin vault (`127.0.0.1:43177`): imports, deletes and persists custom skins across restarts; writes `themes.json` atomically and quarantines corrupt stores; validates Host / Origin / Referer and the install token |
+| `install.ps1` | Generates index.html / gzip, copies the skin files, creates the vault token and `vault-config.js`, installs the vault service into a stable directory and registers logon autostart; refreshes an unskinned backup first, stages assets and swaps page/assets with rollback on failure; `-Restart` prefers a graceful restart, `-Force` allows force-killing |
+| `uninstall.ps1` | Restores index.html byte-for-byte and rebuilds gzip; removes the skin files, the vault autostart entry and installer-generated stable copies (custom skin data is kept) |
+| `html-patch.ps1` | Shared install/uninstall helpers for inserting and removing the skin HTML block (line-based insertion keeps it byte-reversible) |
+| `test-roundtrip.ps1` | Automated check: original index.html (LF/CRLF variants) is written to disk as UTF-8, installed, then uninstalled with the SHA-256 matching the original; repeated installs hash identically; no BOM is written |
+| `test-vault-auth.cjs` | Automated check: vault token, Host, Origin and Referer checks; import → delete round trip (including `defaults` passthrough); malformed requests, port conflicts, corrupt stores and write-failure safeguards; the old GET `/delete` still returns 404 |
+| `test-skinpack.cjs` | Automated check: fallback IDs for non-ASCII skin names are unique and stable, while ordinary ASCII slugs are unchanged |
+| `locate.ps1` | Auto-locates Qwen Code Desktop's Web Shell (registry uninstall info + common install directories) |
+| `app-backup/index.html` | Untouched official original index.html (Qwen Code Desktop 0.33.1, LF) used as the round-trip test baseline |
+| `validate.cjs` | Dependency-free static validation: JS syntax, CSS braces, asset references for 7 themes, orphan / duplicate asset / BOM checks |
+| `build.ps1` | One-command validation → optional install → rebuild the release package `qwen-code-skin.zip` in the repository's parent directory and print its size and SHA-256 |
+| `installer/` | One-click installer source (C# WinForms): embedded skin payload, `build-installer.ps1`, icon and [notes](installer/README.md) (currently Chinese); builds the single-file `QwenCodeSkin-Setup.exe` (output outside the repository) |
+| `docs/images/` | README documentation images (9 files, about 4.5 MiB, including the keyboard-shortcut panel); not used by the skin at runtime |
+
+## Install / update
+
+Requirements: Windows 10/11, the official Qwen Code Desktop 0.33.1 installed, and the built-in PowerShell 5.1. Run from the project directory (the scripts are UTF-8 with BOM; `-ExecutionPolicy Bypass` bypasses the default script execution policy):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart
+```
+
+`install.ps1` automatically locates Qwen Code Desktop's Web Shell (`...\runtime\qwen-code\lib\web-shell`). If it is installed in a non-standard location, specify it explicitly:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AppRoot "D:\Apps\Qwen Code Desktop\runtime\qwen-code\lib\web-shell" -Restart
+```
+
+The install script is idempotent: it first removes any old `QWEN_CODE_SKIN_START … END` block from index.html, then writes the new block at the start of the line containing `</head>`; the original bytes (including the two-space indentation before `</head>`) are preserved, so uninstall restores index.html byte-for-byte (gzip is compressed again, so only the decompressed content is guaranteed identical).
+
+`install.ps1` copies `skin-vault.cjs` and `skinPack.js` to `%USERPROFILE%\.qwen-code-skin\server\` and starts them with Qwen Code's bundled Node from that stable directory, then writes `QwenCodeSkinVault` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for logon autostart. It also creates (or reuses) `%USERPROFILE%\.qwen-code-skin\vault-token` and writes a token-bearing `vault-config.js` into the Web Shell. **Moving or deleting the downloaded repository afterwards does not affect autostart.**
+
+`-Restart` asks Qwen Code Desktop to exit gracefully and waits 10 seconds; if it still has not exited, it does not force-kill by default and instead tells you to fully quit and reopen it manually. To force-kill the old process automatically, use `-Restart -Force` (useful when migrating from the older force-kill behaviour). You can also finish the install and fully quit and reopen Qwen Code Desktop manually.
+
+> **After a Qwen Code update, the official installer overwrites `runtime\qwen-code\lib\web-shell\index.html`, so the skin entry is lost.** Just run `install.ps1 -Restart` again; major versions that change frontend class names may also require style adjustments.
+
+## Development, validation, and packaging
+
+After changing the source, the recommended path is the one-command script (validate, optionally install, then rebuild the release package):
+
+```powershell
+# Validate + package only (do not install)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+# Validate + install (no restart)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Install
+
+# Validate + install + restart Qwen Code + package
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart
+# If Qwen Code Desktop does not exit gracefully within 10 seconds and should be force-killed:
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
+```
+
+You can also run just `node validate.cjs`. It checks that all seven themes' `wallpaperImage / introImage / mascotImage / mascotFull` in `themes.js` exist, that no assets are left unreferenced, that no assets have duplicate content, and that PowerShell scripts carry a UTF-8 BOM.
+`build.ps1` prefers Qwen Code Desktop's bundled Node and falls back to `node` on PATH.
+Before installing, `build.ps1` also runs `test-skinpack.cjs` (unique DIY skin IDs), `test-roundtrip.ps1` (a real UTF-8 disk HTML injection/uninstall SHA-256 round trip) and `test-vault-auth.cjs` (vault authentication, malformed requests, port conflicts and store-write safeguards); if any step fails, installation does not proceed.
+
+### Building the one-click installer
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
+```
+
+The script runs `build.ps1 -NoZip` first, then uses the .NET Framework `csc.exe` to build the self-contained single-file `QwenCodeSkin-Setup.exe` (embedding the install/uninstall scripts, skin code and assets — 22 files). It defaults to `dist\QwenCodeSkin-Setup.exe` in the repository's parent directory. Add `-SkipValidate` to skip repository validation. See [installer/README.md](installer/README.md) for more detail (currently Chinese).
+
+The installer runs with current-user privileges by default (no UAC prompt) and needs no network. It auto-detects Qwen Code Desktop and supports install / update, uninstall with restoration of the official look, optional restart after completion, and live logs; if it lacks write permission it tells you to run it as administrator. The exe is currently unsigned, so distributing it may trigger a Windows SmartScreen warning.
+
+## Uninstall
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+Then quit and reopen Qwen Code Desktop. Uninstall restores the official index.html byte-for-byte (and rebuilds the gzip copy), and removes `assets\qwen-skin`, `%USERPROFILE%\.qwen-code-skin\server\`, `vault-launcher.vbs`, `vault-token`, and the autostart entry; custom skin data in `vault\` is preserved. It also auto-detects the install directory; for non-standard locations add `-AppRoot "…\runtime\qwen-code\lib\web-shell"`.
+
+## How it works
+
+- `install.ps1` adds the skin entry lines (for `qwen-skin.css`, `themes.js`, `qwen-skin-ambient.js`, `skinPack.js`, `qwen-skin.js`, and the runtime-generated `vault-config.js`) as whole lines before the line containing `</head>` in `index.html`, and copies the whole `assets\qwen-skin\` tree into the Web Shell (`themes/<id>/wallpaper.jpg` and `shared/*`); **it does not touch Qwen Code's own JavaScript code**. The server prefers `index.html.gz`, so the script recompresses it every time. It also copies the vault service to a stable directory, starts it, generates the access token, and registers logon autostart. Before writing anything, it refreshes the genuine unskinned original `index.html` backup at `%USERPROFILE%\.qwen-code-skin\backup-before-install\index.html`; assets and `vault-config.js` are staged and validated first, then swapped together with `index.html` / `.gz`, rolling back on failure.
+- Every vault endpoint requires `?token=<64 hex characters>`. The service listens only on `127.0.0.1:43177`, also checks `Host`, and requires the request's `Origin` / `Referer` (if present) to be a local `http://127.0.0.1:<port>` or `localhost` page. Some WebView requests omit those headers; in that case the page puts its own loopback origin in the `origin` query parameter, and the server validates it before using it as a `postMessage` target (it no longer uses the `"*"` wildcard). Qwen Code's `Referrer-Policy: no-referrer` makes Chromium send `Origin: null` on cross-port form POSTs; the vault treats `null` as missing and still requires the install token plus a valid loopback `origin` sent back by the page. Deleting a skin uses `POST /delete`, with the same token and local-origin checks; the old state-changing GET `/delete` still returns 404. The store is written via temp file + fsync + atomic replace, corrupt `themes.json` files are quarantined without being overwritten, and a failed write leaves memory unchanged; `/ping` reports `locked` / `storeError` when writes are locked.
+- All CSS is scoped under `html.qwen-skinned`; disabling the skin removes that class and also removes every inline `--ty-*` / `--qw-*` variable applied by the skin, leaving the official look intact.
+- Persistence uses cookies (localhost cookies ignore the port) instead of localStorage (which would be separate for every random port), with localStorage as a fallback.
+- Compatible with both light and dark palettes; among the 7 themes, Cloud Milk-Tea and Ink & Jade are light.
+- UI language is decided in `qwen-skin.js` by `syncLanguage(deskCode)`: the desktop's `general.language` (the merged user + current-workspace value; install snapshot + live `/boot` value from the vault; `auto` means unset) takes precedence, with `navigator.language` as the fallback. The `STR` dictionary stores a `[Chinese, English]` pair per key; `L()` / `LT()` (with placeholders) pick the language, and `<html>` is set to `data-qs-lang="zh|en"`. CSS rules containing Chinese `content` each have a matching `[data-qs-lang="en"]` override. Every time the panel opens it re-fetches `/boot`; if the returned language differs from the current one, the panel text is rebuilt live (`modalInner` + `bindPanelNodes`) without reloading the page.
+
+## Changelog
+
+### v2.0.0 (2026-12-29)
+
+#### Security & reliability hardening
+
+- **Vault service**: malformed request targets now get a 400 and can no longer crash the process; if the port is already in use the vault fails with exit code 1 instead of pretending to run, and never sends its access token to the port occupant; `themes.json` is written via a temp file + fsync + atomic replace, corrupt stores are quarantined as `themes.json.corrupt-<timestamp>` to preserve the evidence (writes lock if quarantine/read fails); import/delete update memory only after a successful disk write, so a failure leaves memory and the page result unchanged.
+- **Install script**: refreshes a genuine unskinned `index.html` backup before writing; stages and validates assets plus `vault-config.js` before replacing `assets\qwen-skin`; `index.html` and `.gz` are written atomically and any failed step rolls back to the pre-install state (including an already-installed state).
+- **Frontend**: switching back to the default look now removes every inline `--ty-*` / `--qw-*` variable the skin applied, and re-enabling restores the current theme; cookie-loaded numbers, enums, booleans and hotkeys are all validated (clamped or reset to defaults); unknown theme ids in storage events no longer switch to the default theme; parallax variables now live on the skin layer and update only on change, and the ambient engine no longer spins when all effects are off or paused.
+- **DIY and tests**: fallback IDs for non-ASCII skin names now get a stable hash suffix, so Chinese names no longer overwrite each other; `test-roundtrip.ps1` now performs a real UTF-8 disk round trip with SHA-256 verification (and checks that no BOM is written); added the `test-skinpack.cjs` regression; `test-vault-auth.cjs` grew to 79 checks.
+- **Note**: single-key global shortcuts (which also fire while typing) remain the user-confirmed behaviour; other audit items (host hashed CSS selectors, some performance/cleanup items, vault CSP / storage count and length caps / SVG validation, installer same-user temp-directory hardening, etc.) are left for a follow-up release.
+
+#### New features & UI
+
+- **Keyboard shortcuts fully unlocked**: "Keyboard shortcuts" at the bottom of the panel lets you rebind "Open / close skin panel", "Hide / show interface (focus mode)", and "Hide / show the ✿ icon" (defaults `Ctrl + Shift + K`, `Ctrl + Shift + H`, `Ctrl + Shift + ~`). Any key combination works (single keys, Shift, Ctrl / Alt / Win; combos reserved by Windows may not work); bindings may duplicate other actions — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` while recording to cancel, and use "Reset shortcuts" to restore defaults; custom bindings are saved and UI hints update with them.
+- **✿ hotkey and tip**: the default shortcut for hiding the ✿ icon is now `Ctrl + Shift + ~`; it only applies while the "Hide the bottom-left 'Skin' button" option is enabled. When checked, a tip below the option shows the current shortcut.
+- **Adjustable wallpaper breathing**: added the "Wallpaper breathing zoom" slider (0–20%, default 9%; 0% is a static 1.035) and the "Wallpaper breathing speed" slider (0.2–3.0×, default 1.0×; period = 30 seconds ÷ speed multiplier).
+- **Draggable, resizable mascot**: drag to move within the window, resize with the mouse wheel over the mascot (5% per step), or use the "Mascot size" slider (50–150%); position and size are remembered, and clicking to talk is preserved.
+- **Interface and docs**: the "Motion & visual fine-tuning" section now has 10 sliders; README images now live in `docs/images/` and are referenced with repository-relative paths; added an English README (`README_EN.md`).
+- **One-click installer**: added `installer/` source and a single-file `QwenCodeSkin-Setup.exe` build (see `installer/build-installer.ps1`); auto-detects Qwen Code Desktop and supports install / update, uninstall with restoration of the official look, optional restart after completion, and live logs. Assets are embedded and no network is required; it runs with current-user privileges by default (no UAC prompt) and is currently unsigned.
+
+Full details: [v2.0.0 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.0).
+
+### v1.1.1 (2026-12-28)
+
+- **Qwen Code Desktop 0.33.1 support**: the composer glass card now uses the stable `data-web-shell-composer-content` / `data-web-shell-composer` attributes instead of hashed class names; `app-backup/index.html` is synced to the untouched 0.33.1 original (LF); install hints and README version references are updated.
+- **English UI**: skin panel, DIY area, buttons, and hints support English and follow Qwen Code Desktop's UI language automatically; precedence is system settings > current workspace `.qwen/settings.json` > user `~/.qwen/settings.json`; `auto` falls back to the system language, and the merged value is re-read live whenever the panel opens.
+- **English theme copy**: names, subtitles, badges, descriptions, welcome messages, intro copy, and mascot lines for all 7 built-in themes are available in English; DIY skin packs keep the author's original text.
+- **README**: added official Qwen Code Desktop repository and download links; documented UI language.
+- Full details: [v1.1.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v1.1.1).
+
+### v1.1.0 (2026-12-28)
+
+- Fixed DIY import (`Origin: null` authentication), the `__QWEN_SKIN_TOKEN_ENGINE__` contrast audit, `--qw-*` tokens, theme `defaults`, and the `build.ps1` Node null check.
+- DIY custom skins can be deleted; added the "Message bubble opacity" slider (user message bubble, 10–100%, default 80%).
+- Moved the skin button to the bottom-left and adjusted stacking; when the button is hidden, only ✿ remains on the left rail; the hidden state persists after switching to the default look; the default theme is now Velvet Veil.
+- Performance: debounced preference writes, on-demand FX canvas redraws, coalesced resize frames; the panel automatically re-probes the vault when opened.
+- Full details: [v1.1.0 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v1.1.0).
+
+### v1.0.1 (2026-12-27)
+
+- Vault authentication hardening, decoupled autostart and repository, byte-reversible HTML installation, graceful exit preferred in `-Restart`, and automated tests.
+
+## Disclaimer
+
+- This is an unofficial community extension; it is not affiliated with Qwen / Alibaba or their affiliates and has not been endorsed by them.
+- Theme images and copy come from [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin); copyright remains with the original rights holders. This project is for personal learning and exchange only — please do not use it commercially or redistribute it; if it infringes your rights, please contact us for removal.
+- Use at your own risk. If frontend class names change after upgrading Qwen Code Desktop, the skin may render incorrectly; run `uninstall.ps1` first to restore the official look.
