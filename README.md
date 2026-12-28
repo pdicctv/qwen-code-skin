@@ -1,4 +1,4 @@
-![qwencode 桌面美化](assets/QwenCode桌面换肤海报.png)
+<img width="1920" height="1088" alt="QwenCode桌面换肤海报" src="https://github.com/user-attachments/assets/fb322162-4e1f-4079-9a86-c6b1d8414ca1" />
 
 # 千问大小姐 · Qwen Code 桌面换肤
 
