@@ -34,9 +34,9 @@
 2. **系统语言**——桌面未设置 `general.language` 时，按 `navigator.language` 判定（`zh` 开头 → 中文，否则英文）。
 3. 桌面与系统语言都读不到时的兜底：英文。
 
-<img width="580" height="146" alt="cn" src="https://github.com/user-attachments/assets/bdf9ec9e-cdfd-4a4c-a09c-59b96fa5da62" />
+   <img width="580" height="146" alt="cn" src="https://github.com/user-attachments/assets/bdf9ec9e-cdfd-4a4c-a09c-59b96fa5da62" />
 
-<img width="577" height="159" alt="en" src="https://github.com/user-attachments/assets/55956efe-5a5e-44fa-94d9-755b21dd2f61" />
+   <img width="577" height="159" alt="en" src="https://github.com/user-attachments/assets/55956efe-5a5e-44fa-94d9-755b21dd2f61" />
 
 「复制 AI 制作提示词」按同一判定输出中 / 英版本。内置 7 套主题的名称、副标题、角标、简介、欢迎语、开场文案与挂件台词均提供英文文案（`qwen-skin.js` 的 `THEME_EN`）；DIY 皮肤包的内容按作者原文显示，不自动翻译。
 
@@ -46,7 +46,7 @@
 - **点击特效**：点击页面（换肤面板外）出现一道单层扩散涟漪和主题色粒子爆发。
 - **环境动效**：壁纸 30 秒缓慢「呼吸」缩放（1.035 ↔ 1.125，幅度已加大到明显可见，速度调慢），极光 7.5 秒脉动；背景花瓣直接使用千问插件原版 `ambientEngine.js` 的 sakura 设置（原版花瓣 sprite、30 粒、3 色、cursor 轻推 / 摇摆 / 旋转 / 循环重生），不再用自绘的「右上→左下」风场。颜色全部取自当前主题的 `particleTheme`。
 
-<img width="600" height="300" alt="动态演示" src="https://github.com/user-attachments/assets/499693b7-ee91-4d2d-8121-740d06e89218" />
+   <img width="600" height="300" alt="动态演示" src="https://github.com/user-attachments/assets/499693b7-ee91-4d2d-8121-740d06e89218" />
 
 - **全屏开场**：启动 Qwen Code 时展示当前主题的立绘 + 角标 + 大标题 + 欢迎语，约 5 秒自动退场；点任意处或 `Esc` 可跳过。默认每次启动播放一次；可改为每日首次 / 每次刷新 / 关闭，也可在面板里「▶ 试播开场动画」。竖幅立绘保持居中漂浮；16:9 宽幅立绘全屏铺满并从左侧渐隐到文案下。
 
