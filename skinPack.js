@@ -150,14 +150,28 @@
     return segs.join('/');
   }
 
-  function slugifyId(raw, fallback = 'custom-skin') {
-    const cleaned = String(raw || '')
+  function stableIdToken(text) {
+    const source = String(text || '');
+    let h1 = 0x811c9dc5;
+    let h2 = 0x1000193;
+    for (let i = 0; i < source.length; i++) {
+      const code = source.charCodeAt(i);
+      h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0;
+      h2 = (Math.imul(h2, 0x01000193) ^ code) >>> 0;
+    }
+    return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
+  }
+
+  function slugifyId(raw, fallback = 'custom-skin', disambiguator = raw) {
+    const source = String(raw || '');
+    const cleaned = source
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 48);
     if (!cleaned || cleaned === 'native' || cleaned === 'native-light' || cleaned === 'replace-with-unique-skin-slug') {
-      return fallback;
+      const token = stableIdToken(disambiguator == null || disambiguator === '' ? source : disambiguator);
+      return (fallback + '-' + token).slice(0, 64);
     }
     return cleaned;
   }
@@ -735,7 +749,7 @@
     if (!name) {
       throw new Error('skin.json 缺少有效的皮肤名称 "name"');
     }
-    const id = slugifyId(rawManifest.id || name, 'custom-skin');
+    const id = slugifyId(rawManifest.id || name, 'custom-skin', name);
     const subtitle = String(rawManifest.subtitle || (baseGround === 'light' ? '浅色自定义主题' : '暗色自定义主题'))
       .trim()
       .slice(0, 48);

@@ -475,23 +475,47 @@
     if (src) return 'background-image:url(&quot;' + esc(src) + '&quot;)';
     return 'background-image:linear-gradient(135deg,var(--ty-background-base),var(--ty-color-primary))';
   }
+  /* Persisted preferences come from a cookie that any same-host page or a
+   * devtools edit can forge, so every value is re-validated on load (and
+   * again when set): numeric sliders are clamped to their UI range, enums
+   * must be one of the offered choices, booleans must be real booleans and
+   * hotkeys must parse.  Anything invalid keeps the DEFAULT_PREFS value. */
+  var PREF_RANGES = {
+    wpOpacity: [10, 100], wpBlur: [0, 14], wpBreathe: [0, 20], wpBreatheSpeed: [0.2, 3],
+    surfaceOpacity: [45, 98], bubbleOpacity: [10, 100], scrimOpacity: [0, 100], wpPosX: [20, 100],
+    mascotOpacity: [20, 100], mascotScale: [50, 150]
+  };
+  var PREF_ENUMS = {
+    radiusStyle: ['soft', 'balanced', 'sharp'],
+    mascotMode: ['none', 'chibi', 'fullbody'],
+    introFrequency: ['session', 'daily', 'always']
+  };
+  var MASCOT_MARGIN = 4;
+  function validatePref(key, value) {
+    var def = DEFAULT_PREFS[key];
+    if (typeof def === 'number') {
+      if (typeof value !== 'number' || !isFinite(value)) return def;
+      if (key === 'mascotRight' || key === 'mascotBottom') {
+        var viewport = key === 'mascotRight' ? (window.innerWidth || 1280) : (window.innerHeight || 800);
+        return Math.max(MASCOT_MARGIN, Math.min(Math.max(MASCOT_MARGIN, Math.round(viewport) - MASCOT_MARGIN), value));
+      }
+      var range = PREF_RANGES[key];
+      if (!range) return def;
+      return Math.max(range[0], Math.min(range[1], value));
+    }
+    if (typeof def === 'boolean') return typeof value === 'boolean' ? value : def;
+    if (PREF_ENUMS[key]) return PREF_ENUMS[key].indexOf(value) >= 0 ? value : def;
+    /* Remaining string prefs are the three hotkey bindings. */
+    return (typeof value === 'string' && parseHotkey(value)) ? value : def;
+  }
   try {
     var savedPrefs = JSON.parse(readStorage(PREF_KEY) || 'null');
-    if (savedPrefs && typeof savedPrefs === 'object') {
+    if (savedPrefs && typeof savedPrefs === 'object' && !Array.isArray(savedPrefs)) {
       Object.keys(DEFAULT_PREFS).forEach(function (k) {
-        if (typeof savedPrefs[k] === typeof DEFAULT_PREFS[k]) prefs[k] = savedPrefs[k];
+        prefs[k] = validatePref(k, savedPrefs[k]);
       });
     }
   } catch (e) { /* keep defaults */ }
-  HOTKEY_ACTIONS.forEach(function (action) {
-    if (!parseHotkey(prefs[action[0]])) prefs[action[0]] = DEFAULT_PREFS[action[0]];
-  });
-  var loadedBreathe = Number(prefs.wpBreathe);
-  prefs.wpBreathe = isFinite(loadedBreathe) ? Math.max(0, Math.min(20, loadedBreathe)) : DEFAULT_PREFS.wpBreathe;
-  var loadedBreatheSpeed = Number(prefs.wpBreatheSpeed);
-  prefs.wpBreatheSpeed = isFinite(loadedBreatheSpeed) ? Math.max(0.2, Math.min(3, loadedBreatheSpeed)) : DEFAULT_PREFS.wpBreatheSpeed;
-  var loadedMascotScale = Number(prefs.mascotScale);
-  prefs.mascotScale = isFinite(loadedMascotScale) ? Math.max(50, Math.min(150, loadedMascotScale)) : DEFAULT_PREFS.mascotScale;
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -546,13 +570,24 @@
     ready: false, canvas: null, ctx: null, w: 0, h: 0, dpr: 1,
     nx: 0, ny: 0, sx: 0, sy: 0, x: -9999, y: -9999,
     trail: [], sparks: [], rings: [], raf: 0, last: 0,
-    colors: ['#ffffff'], accent: '#ffffff', type: 'stardust', ground: 'dark', sprites: {}, fxDirty: false
+    colors: ['#ffffff'], accent: '#ffffff', type: 'stardust', ground: 'dark', sprites: {}, fxDirty: false,
+    pxOut: '0', pyOut: '0'
   };
   var ambientReady = false;
 
   var reducedMotionQuery = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')) || null;
   function prefersReducedMotion() {
     return !!(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
+  /* --qs-px / --qs-py are consumed only inside #qwen-skin-layer, so write
+   * them on that element instead of <html> (a custom property on <html>
+   * invalidates the whole document tree when it changes) and skip writes
+   * when the value did not change. */
+  function setParallaxVars(px, py) {
+    var target = ui.layer || root;
+    if (motion.pxOut !== px) { target.style.setProperty('--qs-px', px); motion.pxOut = px; }
+    if (motion.pyOut !== py) { target.style.setProperty('--qs-py', py); motion.pyOut = py; }
   }
 
   function rgbaFromHex(hex, alpha) {
@@ -609,8 +644,7 @@
     motion.trail.length = 0; motion.sparks.length = 0; motion.rings.length = 0;
     motion.nx = motion.ny = motion.sx = motion.sy = 0;
     motion.x = motion.y = -9999; motion.last = 0;
-    root.style.setProperty('--qs-px', '0');
-    root.style.setProperty('--qs-py', '0');
+    setParallaxVars('0', '0');
     if (motion.ctx) {
       motion.ctx.setTransform(1, 0, 0, 1, 0, 0);
       motion.ctx.clearRect(0, 0, motion.canvas.width, motion.canvas.height);
@@ -743,13 +777,11 @@
       motion.sy += (motion.ny - motion.sy) * k;
       if (Math.abs(motion.sx) < .0003) motion.sx = 0;
       if (Math.abs(motion.sy) < .0003) motion.sy = 0;
-      root.style.setProperty('--qs-px', motion.sx.toFixed(4));
-      root.style.setProperty('--qs-py', motion.sy.toFixed(4));
+      setParallaxVars(motion.sx === 0 ? '0' : motion.sx.toFixed(4), motion.sy === 0 ? '0' : motion.sy.toFixed(4));
       if (Math.abs(motion.nx - motion.sx) > .0015 || Math.abs(motion.ny - motion.sy) > .0015) busy = true;
     } else if (motion.sx !== 0 || motion.sy !== 0) {
       motion.sx = motion.sy = 0;
-      root.style.setProperty('--qs-px', '0');
-      root.style.setProperty('--qs-py', '0');
+      setParallaxVars('0', '0');
     }
 
     // Only touch/clear the full-window FX canvas when it actually has (or had)
@@ -993,9 +1025,9 @@
 
   function setPref(key, value) {
     if (!(key in DEFAULT_PREFS)) return;
-    prefs[key] = value;
+    prefs[key] = validatePref(key, value);
     savePrefsSoon();
-    if (key === 'introEnabled' && !value && introPlaying) closeIntro();
+    if (key === 'introEnabled' && !prefs[key] && introPlaying) closeIntro();
     applyPrefs();
   }
 
@@ -1285,15 +1317,18 @@
     savePrefsNow();
   }
 
-  function applyTheme(id, persist, withDefaults) {
-    var t = findTheme(id);
-    if (!t) return;
-    state.themeId = t.id;
-    root.setAttribute('data-qwen-skin', t.id);
-    root.setAttribute('data-qs-ground', t.ground === 'light' ? 'light' : 'dark');
-    setMotionTheme(t);
-
-    var tokens = t.tokens || {};
+  /* The palette lives in inline custom properties on <html> so it can win
+   * over the host stylesheet.  While the skin is off those properties must
+   * not exist at all: inline values would keep overriding the host's own
+   * --ty-* / --qw-* tokens even without html.qwen-skinned.  appliedTokenKeys
+   * is the exact set of properties this controller currently owns. */
+  function clearAppliedThemeTokens() {
+    for (var i = 0; i < appliedTokenKeys.length; i++) root.style.removeProperty(appliedTokenKeys[i]);
+    appliedTokenKeys = [];
+  }
+  function applyThemeTokens(theme) {
+    if (!state.enabled) { clearAppliedThemeTokens(); return; }
+    var tokens = (theme && theme.tokens) || {};
     var nextTokenKeys = [];
     Object.keys(tokens).forEach(function (key) {
       if (!/^--(?:ty|qw)-/i.test(key)) return;
@@ -1306,6 +1341,16 @@
       if (nextTokenKeys.indexOf(appliedTokenKeys[ti]) < 0) root.style.removeProperty(appliedTokenKeys[ti]);
     }
     appliedTokenKeys = nextTokenKeys;
+  }
+
+  function applyTheme(id, persist, withDefaults) {
+    var t = findTheme(id);
+    if (!t) return;
+    state.themeId = t.id;
+    root.setAttribute('data-qwen-skin', t.id);
+    root.setAttribute('data-qs-ground', t.ground === 'light' ? 'light' : 'dark');
+    setMotionTheme(t);
+    applyThemeTokens(t);
     root.style.setProperty('--qs-kicker-text', JSON.stringify(themeField(t, 'kicker')));
     root.style.setProperty('--qs-tagline-text', JSON.stringify(themeField(t, 'tagline')));
 
@@ -1333,6 +1378,10 @@
   function applyEnabled(enabled, persist) {
     state.enabled = !!enabled;
     root.classList.toggle('qwen-skinned', state.enabled);
+    // Reconcile the inline palette with the new on/off state: turning the
+    // skin off drops every owned --ty-*/--qw-* property, turning it back on
+    // re-applies the current theme (even if it was switched while off).
+    applyThemeTokens(findTheme(state.themeId) || null);
     if (persist !== false) writeStorage(ENABLED_KEY, state.enabled ? '1' : '0');
     if (state.enabled) motionWake(); else resetMotion();
     syncHideUI();
@@ -1989,7 +2038,13 @@
     }, true);
 
     window.addEventListener('storage', function (e) {
-      if (e.key === THEME_KEY && e.newValue) applyTheme(e.newValue, false);
+      if (e.key === THEME_KEY && e.newValue) {
+        // Only switch to a theme that actually exists.  An unknown/foreign id
+        // (another tab, a deleted DIY pack, manually edited storage) is
+        // ignored instead of silently falling back to the first theme.
+        var nextTheme = findExactTheme(e.newValue);
+        if (nextTheme) applyTheme(nextTheme.id, false);
+      }
       if (e.key === ENABLED_KEY) applyEnabled(e.newValue !== '0', false);
     });
 
@@ -2002,7 +2057,7 @@
 
   /* ---------- boot: set attributes before first paint ---------- */
   var savedTheme = readStorage(THEME_KEY);
-  if (savedTheme && findTheme(savedTheme)) state.themeId = savedTheme;
+  if (savedTheme && hasTheme(savedTheme)) state.themeId = savedTheme;
   else state.themeId = (findTheme(DEFAULT_THEME) ? DEFAULT_THEME : (THEMES[0] && THEMES[0].id) || DEFAULT_THEME);
   var savedEnabled = readStorage(ENABLED_KEY);
   state.enabled = savedEnabled !== '0';

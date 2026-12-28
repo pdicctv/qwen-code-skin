@@ -145,21 +145,95 @@ function readDesktopLang() {
   return '';
 }
 
-function loadSkins() {
+// ---------------------------------------------------------------------------
+// Persistent store
+//
+// Writes are atomic: the full payload goes to a temp file in the same
+// directory, is fsynced, then renamed over themes.json.  A crash, power loss or
+// full disk therefore leaves either the old store or the new one, never half a
+// JSON document.
+//
+// A store that cannot be parsed is never silently treated as empty and then
+// overwritten.  It is renamed to themes.json.corrupt-<timestamp> so its bytes
+// stay recoverable.  If even that rename fails — or the file cannot be read at
+// all — all writes are locked until someone repairs the directory, and /ping
+// reports the lock reason.
+// ---------------------------------------------------------------------------
+let storeError = '';
+
+function storeTimestamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-');
+}
+
+function quarantineStore(reason) {
+  const base = STORE + '.corrupt-' + storeTimestamp();
+  let target = base;
+  for (let i = 2; i < 1000 && fs.existsSync(target); i++) target = base + '-' + i;
   try {
-    const parsed = JSON.parse(fs.readFileSync(STORE, 'utf8'));
-    const list = Array.isArray(parsed) ? parsed : parsed.skins;
-    if (Array.isArray(list)) return list.filter(function (t) { return t && typeof t.id === 'string' && t.id.indexOf('diy-') === 0; });
-  } catch (e) { /* first run or damaged store */ }
-  return [];
+    fs.renameSync(STORE, target);
+    log('corrupt store quarantined as ' + path.basename(target) + ' (' + reason + ')');
+    return path.basename(target);
+  } catch (e) {
+    storeError = '皮肤仓库文件已损坏且无法隔离（' + reason + '；' + String(e && e.code || '重命名失败') + '），已停止写入以保护原文件';
+    log('corrupt store quarantine failed: ' + (e && e.stack || e));
+    return null;
+  }
+}
+
+function loadSkins() {
+  let raw;
+  try {
+    raw = fs.readFileSync(STORE, 'utf8');
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return [];  // first run: no store yet
+    storeError = '皮肤仓库文件无法读取（' + String(e && e.code || '读取失败') + '），已停止写入以保护原文件';
+    log('store read error: ' + (e && e.stack || e));
+    return [];
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    quarantineStore('JSON 解析失败');
+    return [];
+  }
+  const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.skins) ? parsed.skins : null);
+  if (!list) {
+    quarantineStore('顶层结构不符合预期');
+    return [];
+  }
+  return list.filter(function (t) { return t && typeof t.id === 'string' && t.id.indexOf('diy-') === 0; });
 }
 
 let skins = loadSkins();
 
-function saveSkins() {
+function saveSkins(nextSkins) {
+  if (storeError) throw new Error(storeError);
   fs.mkdirSync(DIR, { recursive: true });
-  const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), skins });
-  fs.writeFileSync(STORE, payload, 'utf8');
+  const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), skins: nextSkins });
+  const tmp = STORE + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  let fd = -1;
+  try {
+    fd = fs.openSync(tmp, 'wx', 0o600);
+    fs.writeFileSync(fd, payload, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = -1;
+    fs.renameSync(tmp, STORE);
+    // Make the rename durable where the platform can fsync a directory handle.
+    try {
+      const dfd = fs.openSync(DIR, 'r');
+      try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+    } catch (e) { /* best effort; Windows cannot fsync a directory */ }
+  } catch (err) {
+    if (fd !== -1) { try { fs.closeSync(fd); } catch (e) { /* ignore */ } }
+    try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+    log('store write error: ' + (err && err.stack || err));
+    // Keep the page-facing message free of absolute paths; the log has details.
+    const wrapped = new Error('保存皮肤仓库失败（' + String(err && (err.code || err.message) || '写入错误') + '），本次更改未保存');
+    wrapped.cause = err;
+    throw wrapped;
+  }
 }
 
 function json(res, status, data) {
@@ -288,8 +362,12 @@ async function handleImport(req, res, url, targetOrigin) {
     if (!theme.wallpaperSrc) theme.wallpaperSrc = '';
     const oldIndex = skins.findIndex(function (t) { return t.id === theme.id; });
     const replaced = oldIndex >= 0;
-    if (replaced) skins[oldIndex] = theme; else skins.push(theme);
-    saveSkins();
+    // Build the next state, persist it, and only then publish it in memory: a
+    // failed write must leave both the store and the loaded skins untouched.
+    const next = skins.slice();
+    if (replaced) next[oldIndex] = theme; else next.push(theme);
+    saveSkins(next);
+    skins = next;
     log('import ' + theme.id + ' (' + theme.name + ') ' + raw.length + 'B replaced=' + replaced);
     page(res, { ns: NS, type: 'imported', id: theme.id, name: theme.name, replaced: replaced, skins: skins }, targetOrigin);
   } catch (err) {
@@ -306,8 +384,12 @@ async function handleDelete(req, res, url, targetOrigin) {
     if (!/^diy-[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('无效的自定义皮肤 ID');
     const idx = skins.findIndex(function (t) { return t.id === id; });
     if (idx < 0) throw new Error('未找到该自定义皮肤');
-    const removed = skins.splice(idx, 1)[0];
-    saveSkins();
+    const removed = skins[idx];
+    // Same write-first rule as import: do not drop the skin from memory until
+    // the remaining list is safely on disk.
+    const next = skins.filter(function (_, i) { return i !== idx; });
+    saveSkins(next);
+    skins = next;
     log('delete ' + id + ' (' + (removed && removed.name || '') + ')');
     page(res, { ns: NS, type: 'deleted', id: id, name: removed && removed.name || '', skins: skins }, targetOrigin);
   } catch (err) {
@@ -316,42 +398,91 @@ async function handleDelete(req, res, url, targetOrigin) {
   }
 }
 
+// The request target must be an origin-form path: a single leading '/', no
+// backslash and no control characters.  This rejects protocol-relative forms
+// such as "//[" that make `new URL()` throw (previously before authorize()
+// ran, killing the whole process) as well as absolute-form targets.
+function parseRequestUrl(req) {
+  const raw = req && req.url;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 8192) return null;
+  if (raw.charAt(0) !== '/' || raw.charAt(1) === '/') return null;
+  if (/[\\\s\u0000-\u001f\u007f]/.test(raw)) return null;
+  try { return new URL(raw, 'http://' + HOST + ':' + PORT); } catch (e) { return null; }
+}
+
+function failRequest(res, status, error) {
+  try {
+    if (!res.headersSent) return json(res, status, { ok: false, error: error });
+    if (!res.writableEnded) res.end();
+  } catch (e) {
+    try { res.destroy(); } catch (e2) { /* the socket is already gone */ }
+  }
+}
+
+function asyncFailure(action, res) {
+  return function (err) {
+    log(action + ' handler failure: ' + (err && err.stack || err));
+    failRequest(res, 500, 'internal error');
+  };
+}
+
 const server = http.createServer(function (req, res) {
-  const url = new URL(req.url, 'http://' + HOST + ':' + PORT);
-  const access = authorize(req, url);
-  if (!access) {
-    return json(res, 403, { ok: false, error: 'forbidden' });
+  try {
+    const url = parseRequestUrl(req);
+    if (!url) {
+      log('rejected malformed request target');
+      return json(res, 400, { ok: false, error: 'bad request' });
+    }
+    const access = authorize(req, url);
+    if (!access) {
+      return json(res, 403, { ok: false, error: 'forbidden' });
+    }
+    if (req.method === 'GET' && url.pathname === '/ping') {
+      const pong = { ok: true, ns: NS, count: skins.length, port: PORT, auth: true };
+      // Present only after a store failure locked writes; the healthy response
+      // format is unchanged.
+      if (storeError) { pong.locked = true; pong.storeError = storeError; }
+      return json(res, 200, pong);
+    }
+    if (req.method === 'GET' && url.pathname === '/boot') {
+      return page(res, { ns: NS, type: 'boot', skins: skins, deskLang: readDesktopLang() }, access.targetOrigin);
+    }
+    if (req.method === 'POST' && url.pathname === '/import') {
+      handleImport(req, res, url, access.targetOrigin).catch(asyncFailure('import', res));
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/delete') {
+      handleDelete(req, res, url, access.targetOrigin).catch(asyncFailure('delete', res));
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/') {
+      const body = '<!doctype html><meta charset="utf-8"><title>Qwen Code Skin Vault</title>' +
+        '<body style="font:14px system-ui;padding:24px"><h2>Qwen Code Skin Vault</h2>' +
+        '<p>本地皮肤仓库正在运行。已保存自定义皮肤：' + skins.length + ' 套。</p></body>';
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(body);
+    }
+    json(res, 404, { ok: false, error: 'not found' });
+  } catch (err) {
+    // One bad request must never take the vault (and the user's DIY skins) down.
+    log('request handler error: ' + (err && err.stack || err));
+    failRequest(res, 500, 'internal error');
   }
-  if (req.method === 'GET' && url.pathname === '/ping') {
-    return json(res, 200, { ok: true, ns: NS, count: skins.length, port: PORT, auth: true });
-  }
-  if (req.method === 'GET' && url.pathname === '/boot') {
-    return page(res, { ns: NS, type: 'boot', skins: skins, deskLang: readDesktopLang() }, access.targetOrigin);
-  }
-  if (req.method === 'POST' && url.pathname === '/import') {
-    handleImport(req, res, url, access.targetOrigin);
-    return;
-  }
-  if (req.method === 'POST' && url.pathname === '/delete') {
-    handleDelete(req, res, url, access.targetOrigin);
-    return;
-  }
-  if (req.method === 'GET' && url.pathname === '/') {
-    const body = '<!doctype html><meta charset="utf-8"><title>Qwen Code Skin Vault</title>' +
-      '<body style="font:14px system-ui;padding:24px"><h2>Qwen Code Skin Vault</h2>' +
-      '<p>本地皮肤仓库正在运行。已保存自定义皮肤：' + skins.length + ' 套。</p></body>';
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(body);
-  }
-  json(res, 404, { ok: false, error: 'not found' });
 });
 
 server.on('error', function (err) {
   if (err && err.code === 'EADDRINUSE') {
-    log('port ' + PORT + ' already in use — assuming an older vault instance is running');
-    process.exit(0);
+    // Never probe the port occupant: whatever claimed the port first could be
+    // a local squatter, and a token-bearing request would hand it the token.
+    // Refuse to start and make the failure visible through the exit code.
+    const message = 'Qwen Code Skin Vault: port ' + PORT + ' is already in use; refusing to start a second instance';
+    log(message);
+    console.error(message);
+    process.exit(1);
   }
   log('server error: ' + (err && err.stack || err));
+  const message = 'Qwen Code Skin Vault: server error: ' + String(err && err.message || err);
+  console.error(message);
   process.exit(1);
 });
 

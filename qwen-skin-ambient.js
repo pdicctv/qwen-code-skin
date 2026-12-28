@@ -80,17 +80,19 @@
   };
 
   let root, under, over, ug, og, W = 0, H = 0, dpr = 1;
+  let left = 0, top = 0, underDirty = false, overDirty = false;
   let cfg = null, preset = null;
   let parts = [], trail = [], fx = [], rings = [], cyberPath = [];
   let raf = 0, paused = false, last = 0;
   const flags = { particles: true, trail: true, parallax: true, bursts: true };
   const ptr = { x: -9999, y: -9999, px: -9999, py: -9999, vx: 0, vy: 0, inside: false, nx: 0, ny: 0, sx: 0, sy: 0 };
-  let lastVars = { x: 99, y: 99 };
+  let lastVars = { x: 0, y: 0 };
 
   function resize() {
     if (!root) return;
     const r = root.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
+    left = r.left; top = r.top;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     [under, over].forEach(c => {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
@@ -98,6 +100,7 @@
     });
     ug.setTransform(dpr, 0, 0, dpr, 0, 0);
     og.setTransform(dpr, 0, 0, dpr, 0, 0);
+    underDirty = false; overDirty = false;
   }
 
   function spawn(initial) {
@@ -149,17 +152,24 @@
   /* ---------------- interaction ---------------- */
   function onMove(e) {
     if (!root) return;
-    const r = root.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    const inside = x >= 0 && y >= 0 && x <= r.width && y <= r.height;
+    /* Nothing that depends on the pointer is enabled (particles off, trail
+     * off, parallax off, no [data-glow] target): skip the rect read and the
+     * rAF wake entirely.  On the skin page the optional effects are always
+     * off, so once particles are disabled pointer moves cost nothing. */
+    const gl = e.target && e.target.closest && e.target.closest('[data-glow]');
+    const pointerEffects = flags.parallax || flags.trail || !!(cfg && flags.particles && parts.length);
+    if (!pointerEffects && !gl) return;
+    /* left/top come from the cached rect kept in resize(); reading layout on
+     * every pointermove is unnecessary for a full-window fixed root. */
+    const x = e.clientX - left, y = e.clientY - top;
+    const inside = x >= 0 && y >= 0 && x <= W && y <= H;
     ptr.inside = inside;
     if (!inside) { ptr.nx = 0; ptr.ny = 0; wake(); return; }
     const dx = x - (ptr.x < -999 ? x : ptr.x), dy = y - (ptr.y < -999 ? y : ptr.y);
     ptr.vx = dx; ptr.vy = dy; ptr.x = x; ptr.y = y;
-    ptr.nx = (x / r.width) * 2 - 1; ptr.ny = (y / r.height) * 2 - 1;
+    ptr.nx = (x / W) * 2 - 1; ptr.ny = (y / H) * 2 - 1;
     if (flags.trail && cfg && !paused && !reduce()) emitTrail(x, y, Math.hypot(dx, dy));
     // glow tracking
-    const gl = e.target && e.target.closest && e.target.closest('[data-glow]');
     if (gl) {
       const gr = gl.getBoundingClientRect();
       gl.style.setProperty('--mx', (e.clientX - gr.left).toFixed(1) + 'px');
@@ -222,7 +232,17 @@
   }
 
   /* ---------------- loop ---------------- */
-  function wake() { if (!raf && root && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  /* Only schedule a frame when there is something to advance: live particles
+   * or trail/fx, parallax easing, or a pending one-frame cleanup of the
+   * parallax vars / canvases.  With every effect off, wake() is now a no-op. */
+  function hasWork() {
+    if (underDirty || overDirty) return true;
+    if (cfg && flags.particles && parts.length && !reduce()) return true;
+    if (flags.parallax && !reduce()) return true;
+    if (lastVars.x !== 0 || lastVars.y !== 0) return true;
+    return !!(cfg && (trail.length || fx.length || rings.length || cyberPath.length));
+  }
+  function wake() { if (!raf && root && !document.hidden && !paused && hasWork()) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
   function drawShape(g, p, s, a, type, isFx) {
     g.globalAlpha = a;
@@ -277,9 +297,10 @@
     }
 
     // ---- under layer: ambient particles
-    ug.clearRect(0, 0, W, H);
+    if (underDirty) { ug.clearRect(0, 0, W, H); underDirty = false; }
     if (cfg && flags.particles && !reduce() && parts.length) {
       busy = true;
+      underDirty = true;
       const t = cfg.type, time = now / 1000;
       ug.globalCompositeOperation = preset.blend;
       const mx = ptr.inside ? ptr.x : -9999, my = ptr.inside ? ptr.y : -9999;
@@ -314,9 +335,10 @@
     }
 
     // ---- over layer: trail, bursts, rings
-    og.clearRect(0, 0, W, H);
+    if (overDirty) { og.clearRect(0, 0, W, H); overDirty = false; }
     if (cfg && (trail.length || fx.length || rings.length || cyberPath.length)) {
       busy = true;
+      overDirty = true;
       const t = cfg.type;
       og.globalCompositeOperation = cfg.ground === 'dark' ? 'lighter' : 'source-over';
       if (cyberPath.length > 1) {
@@ -376,7 +398,11 @@
     },
     configure,
     burst,
-    setFlags(f) { Object.assign(flags, f); if (!flags.particles) ug && ug.clearRect(0, 0, W, H); wake(); },
+    setFlags(f) {
+      Object.assign(flags, f);
+      if (!flags.particles) { ug && ug.clearRect(0, 0, W, H); underDirty = false; }
+      wake();
+    },
     pause(v) { paused = !!v; if (!paused) wake(); }
   };
 })();
