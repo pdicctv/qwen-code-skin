@@ -76,7 +76,60 @@ if ($token -notmatch '^[0-9a-f]{64}$') {
 } else {
     Write-Host '      沿用已有 vault 访问令牌'
 }
-$vaultConfig = "window.__QWEN_SKIN_VAULT__ = { origin: 'http://127.0.0.1:43177', token: '$token' };`n"
+# Snapshot of the effective desktop UI language.  Qwen Code merges
+# general.language with precedence: system settings > workspace
+# .qwen/settings.json > user ~/.qwen/settings.json > default "auto".
+# Qwen Code Desktop's settings UI usually writes the workspace file, so the
+# user file alone is not enough.  The running skin re-checks the live value
+# through the vault on every panel open; this snapshot only seeds the first frame.
+function Read-QwenLangFromFile {
+    param([string]$Path)
+    try {
+        if (-not (Test-Path -LiteralPath $Path)) { return $null }
+        $sj = [IO.File]::ReadAllText($Path, $utf8)
+        try {
+            $obj = $sj | ConvertFrom-Json
+            $gen = $obj.general
+            if ($gen -and ($gen.PSObject.Properties.Name -contains 'language')) {
+                $val = $gen.language
+                if ($null -ne $val) { return [string]$val }
+            }
+            return $null
+        } catch {
+            $m = [regex]::Match($sj, '"general"\s*:\s*\{[^{}]*"language"\s*:\s*"([^"]*)"')
+            if ($m.Success) { return $m.Groups[1].Value }
+            return $null
+        }
+    } catch { return $null }
+}
+$deskLang = ''
+$langPaths = @()
+if ($env:QWEN_CODE_SYSTEM_SETTINGS_PATH) {
+    $langPaths += $env:QWEN_CODE_SYSTEM_SETTINGS_PATH
+} else {
+    $langPaths += (Join-Path $env:ProgramData 'qwen-code\settings.json')
+}
+$deskWorkspace = ''
+try {
+    $desktopState = Join-Path $env:APPDATA 'com.alibaba.qwen-code\desktop-state.json'
+    if (Test-Path -LiteralPath $desktopState) {
+        $ds = [IO.File]::ReadAllText($desktopState, $utf8) | ConvertFrom-Json
+        if ($ds.workspace) { $deskWorkspace = [string]$ds.workspace }
+    }
+} catch { }
+if (-not $deskWorkspace) { $deskWorkspace = Join-Path $env:USERPROFILE 'Documents\Qwen' }
+$langPaths += (Join-Path $deskWorkspace '.qwen\settings.json')
+$langPaths += (Join-Path $env:USERPROFILE '.qwen\settings.json')
+foreach ($lp in $langPaths) {
+    $langValue = Read-QwenLangFromFile -Path $lp
+    if ($null -ne $langValue) {
+        $langValue = ([string]$langValue).Trim()
+        if ($langValue -and $langValue -notmatch '^auto$') { $deskLang = $langValue }
+        break
+    }
+}
+if ($deskLang -notmatch '^[A-Za-z0-9_-]{1,20}$') { $deskLang = '' }
+$vaultConfig = "window.__QWEN_SKIN_VAULT__ = { origin: 'http://127.0.0.1:43177', token: '$token', deskLang: '$deskLang' };`n"
 [IO.File]::WriteAllText((Join-Path $assetsDst 'vault-config.js'), $vaultConfig, $utf8)
 
 $required = @(

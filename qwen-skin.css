@@ -378,6 +378,7 @@ html.qwen-skinned [class*="_title_13krd_35"] {
   filter: drop-shadow(0 3px 22px color-mix(in srgb, var(--ty-color-primary) 42%, transparent));
 }
 html.qwen-skinned [class*="_title_13krd_35"]::after { content: " · 千问大小姐"; font-size: .46em; letter-spacing: .08em; vertical-align: middle; opacity: .88; }
+html.qwen-skinned[data-qs-lang="en"] [class*="_title_13krd_35"]::after { content: " · Lady Qwen"; }
 
 /* subtle readability pool behind the centred welcome + composer */
 html.qwen-skinned [class*="_appChatEmpty_"] [class*="_chatPane_"] {
@@ -603,6 +604,8 @@ html[data-qs-radius="sharp"] #qwen-skin-dock { border-radius: 8px; }
   font-size: 11px; font-weight: 500; letter-spacing: .04em;
 }
 #qwen-skin-modal .qs-studio[open] > summary::after { content: "收起 ▴"; }
+html[data-qs-lang="en"] #qwen-skin-modal .qs-studio > summary::after { content: "Expand ▾"; }
+html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { content: "Collapse ▴"; }
 #qwen-skin-modal .qs-studio > summary:hover { color: var(--ty-text-theme, #ffa7bf); }
 #qwen-skin-modal .qs-studio-sub { font-size: 11px; font-weight: 400; color: var(--ty-text-caption, #ab92a6); letter-spacing: .03em; }
 #qwen-skin-modal .qs-studio-body { padding: 4px 2px 13px; }

@@ -93,6 +93,58 @@ function authorize(req, url) {
   return { targetOrigin: targetOrigin };
 }
 
+// Qwen Code merges the UI language `general.language` across scopes:
+// system settings > workspace .qwen/settings.json > user
+// ~/.qwen/settings.json > default "auto".  Qwen Code Desktop's settings UI
+// writes the choice into the *workspace* file, so reading only the user file
+// misses it.  The active workspace is recorded in
+// %APPDATA%/com.alibaba.qwen-code/desktop-state.json ("workspace").
+// Read on every /boot so a language change is picked up without reinstalling.
+function readLangSetting(filePath) {
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    try {
+      const s = JSON.parse(raw);
+      const lang = s && s.general && s.general.language;
+      if (typeof lang === 'string') return lang;
+      return null;
+    } catch (e) { /* JSONC with comments — fall back to a narrow scan */ }
+    const m = raw.match(/"general"\s*:\s*\{[^{}]*"language"\s*:\s*"([^"]*)"/);
+    return m ? m[1] : null;
+  } catch (e) { return null; }
+}
+
+function desktopWorkspacePath() {
+  try {
+    const appData = process.env.APPDATA || '';
+    if (appData) {
+      const state = JSON.parse(fs.readFileSync(path.join(appData, 'com.alibaba.qwen-code', 'desktop-state.json'), 'utf8'));
+      if (state && typeof state.workspace === 'string' && state.workspace.trim()) return state.workspace;
+    }
+  } catch (e) { /* fall back to the default workspace below */ }
+  return path.join(os.homedir(), 'Documents', 'Qwen');
+}
+
+function readDesktopLang() {
+  const systemSettings = process.env.QWEN_CODE_SYSTEM_SETTINGS_PATH ||
+    path.join(process.env.ProgramData || 'C:\\ProgramData', 'qwen-code', 'settings.json');
+  const sources = [
+    systemSettings,
+    path.join(desktopWorkspacePath(), '.qwen', 'settings.json'),
+    path.join(os.homedir(), '.qwen', 'settings.json')
+  ];
+  for (const file of sources) {
+    const raw = readLangSetting(file);
+    if (raw === null) continue;
+    const value = String(raw).trim();
+    // This scope explicitly set a language (including "auto"), so it wins;
+    // "auto"/empty means no explicit UI language -> caller falls back to OS.
+    if (!value || /^auto$/i.test(value)) return '';
+    return /^[A-Za-z0-9_-]{1,20}$/.test(value) ? value : '';
+  }
+  return '';
+}
+
 function loadSkins() {
   try {
     const parsed = JSON.parse(fs.readFileSync(STORE, 'utf8'));
@@ -274,7 +326,7 @@ const server = http.createServer(function (req, res) {
     return json(res, 200, { ok: true, ns: NS, count: skins.length, port: PORT, auth: true });
   }
   if (req.method === 'GET' && url.pathname === '/boot') {
-    return page(res, { ns: NS, type: 'boot', skins: skins }, access.targetOrigin);
+    return page(res, { ns: NS, type: 'boot', skins: skins, deskLang: readDesktopLang() }, access.targetOrigin);
   }
   if (req.method === 'POST' && url.pathname === '/import') {
     handleImport(req, res, url, access.targetOrigin);

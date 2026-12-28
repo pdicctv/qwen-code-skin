@@ -60,6 +60,19 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qwen-skin-vault-test-'));
   const tokenFile = path.join(tmp, 'vault-token');
   fs.writeFileSync(tokenFile, TOKEN, 'utf8');
+  const homeDir = path.join(tmp, 'home');
+  const appDataDir = path.join(tmp, 'appdata');
+  const workspaceDir = path.join(tmp, 'workspace');
+  const userSettings = path.join(homeDir, '.qwen', 'settings.json');
+  const workspaceSettings = path.join(workspaceDir, '.qwen', 'settings.json');
+  const systemSettings = path.join(tmp, 'system-settings.json');
+  const desktopState = path.join(appDataDir, 'com.alibaba.qwen-code', 'desktop-state.json');
+  fs.mkdirSync(path.dirname(userSettings), { recursive: true });
+  fs.mkdirSync(path.dirname(workspaceSettings), { recursive: true });
+  fs.mkdirSync(path.dirname(desktopState), { recursive: true });
+  fs.writeFileSync(userSettings, JSON.stringify({ general: { language: 'zh-CN' } }), 'utf8');
+  fs.writeFileSync(workspaceSettings, JSON.stringify({ general: { language: 'en' } }), 'utf8');
+  fs.writeFileSync(desktopState, JSON.stringify({ workspace: workspaceDir }), 'utf8');
   const port = await freePort();
   const host = '127.0.0.1:' + port;
   let stderr = '';
@@ -67,7 +80,10 @@ async function main() {
     env: Object.assign({}, process.env, {
       QWEN_SKIN_VAULT_PORT: String(port),
       QWEN_SKIN_VAULT_DIR: path.join(tmp, 'vault'),
-      QWEN_SKIN_VAULT_TOKEN_FILE: tokenFile
+      QWEN_SKIN_VAULT_TOKEN_FILE: tokenFile,
+      USERPROFILE: homeDir,
+      APPDATA: appDataDir,
+      QWEN_CODE_SYSTEM_SETTINGS_PATH: systemSettings
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true
@@ -215,6 +231,25 @@ async function main() {
     });
     expect('deleting a missing id -> error bridge message', r.status === 200 && r.body.includes('"type":"error"') && r.body.includes('"action":"delete"'),
       'status ' + r.status + ' body ' + r.body.slice(0, 200));
+
+    console.log('\n== desktop language scopes ==');
+    const bootDeskLang = async function () {
+      const res = await request(port, { path: '/boot?token=' + TOKEN, headers: { Origin: GOOD_ORIGIN } });
+      const m = res.body.match(/"deskLang":"([^"]*)"/);
+      return m ? m[1] : null;
+    };
+    let lang = await bootDeskLang();
+    expect('workspace .qwen/settings.json wins over user settings', lang === 'en', 'got ' + lang);
+    fs.writeFileSync(systemSettings, JSON.stringify({ general: { language: 'zh-CN' } }), 'utf8');
+    lang = await bootDeskLang();
+    expect('system settings win over workspace', lang === 'zh-CN', 'got ' + lang);
+    try { fs.unlinkSync(systemSettings); } catch (e) { /* ignore */ }
+    fs.writeFileSync(workspaceSettings, JSON.stringify({ general: { language: 'auto' } }), 'utf8');
+    lang = await bootDeskLang();
+    expect('workspace "auto" overrides user setting with empty deskLang', lang === '', 'got ' + lang);
+    fs.writeFileSync(workspaceSettings, JSON.stringify({}), 'utf8');
+    lang = await bootDeskLang();
+    expect('workspace without language falls back to user setting', lang === 'zh-CN', 'got ' + lang);
 
     console.log('\nVault auth checks passed.');
   } finally {

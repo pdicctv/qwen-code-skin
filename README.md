@@ -18,6 +18,16 @@
 - **隐藏「皮肤」按钮**：同一排开关里的「隐藏左下角『皮肤』按钮」可以把左下角按钮收起来，让壁纸完全无遮挡。收起后左侧图标栏里（设置齿轮的正上方）会显示一个 **✿** 小图标（不再带「皮肤」文字），点它即可打开换肤面板；按 `Ctrl + Shift + K` 也可以，重新取消勾选即可恢复按钮。偏好会记住，切回原版外观后该按钮也保持隐藏。
 - **DIY 自定义皮肤包**：面板顶部「自定义与外部皮肤包（DIY）」现在提供三个入口：`复制 AI 制作提示词`（复制生成 `.qwskin.zip` 的完整提示词，发给千问 / Claude Code / Codex / Antigravity 等任意 AI）、`↑ 导入皮肤包`（选择 `.qwskin.zip` / `.zip` / `.json`）、`粘贴 JSON`（把 AI 输出的皮肤包 JSON 粘贴到展开的文本框，点「解析并预览」或按 `Ctrl+Enter` 导入）。也可以直接把皮肤包文件拖到 DIY 区域，拖入时会出现高亮提示。导入后会自动启用并出现在主题网格中（带 `DIY ·` 角标），重启后仍可使用。自定义皮肤卡片左上角有「删除」按钮，确认后会从本地仓库移除；若删的是当前主题，会自动回退到内置主题。皮肤包里的 `defaults`（壁纸透明度、对齐、圆角等）会在切换 / 导入该主题时生效；`--ty-*` 与 `--qw-*` token 都会写入页面根元素（切换主题时会清掉上一套主题多出来的 token）。自定义皮肤保存在 `%USERPROFILE%\.qwen-code-skin\vault\`；本地仓库在 `127.0.0.1:43177`，只接受带安装令牌的 Qwen Code 页面请求。`install.ps1` 会把服务文件复制到 `%USERPROFILE%\.qwen-code-skin\server\` 并从该稳定目录启动，同时写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\QwenCodeSkinVault` 登录自启（所以之后移动下载仓库不影响自启动）。DIY 不可用（服务未启动或令牌失效）时面板会提示「本地皮肤仓库未连接或令牌失效」；如果页面加载时服务尚未启动，打开面板会自动重探一次并重连，无需刷新页面。
 
+## 界面语言（随 Qwen Code Desktop / 系统生效）
+
+皮肤界面语言按以下优先级**自动检测**，没有（也不需要有）手动开关：
+
+1. **Qwen Code Desktop 的界面语言**——Qwen Code 合并后的 `general.language`（对应 `/language ui` / 设置页的 Language，内置目录 `en / zh-CN / zh-TW / ru / ar`；优先级：系统设置 > 当前工作区 `.qwen/settings.json` > 用户 `~/.qwen/settings.json` > 默认 `auto`）。Desktop 的设置页通常把选择写进**工作区**设置，所以两处都会读取；`auto` / 空视为未指定。`zh*` 显示中文，其余显示英文。安装时快照进 `vault-config.js`；此后每次打开换肤面板，本地皮肤仓库会**实时重读**合并后的值，改了桌面语言后重新打开面板即生效，无需重装皮肤。
+2. **系统语言**——桌面未设置 `general.language` 时，按 `navigator.language` 判定（`zh` 开头 → 中文，否则英文）。
+3. 桌面与系统语言都读不到时的兜底：英文。
+
+「复制 AI 制作提示词」按同一判定输出中 / 英版本。内置 7 套主题的名称、副标题、角标、简介、欢迎语、开场文案与挂件台词均提供英文文案（`qwen-skin.js` 的 `THEME_EN`）；DIY 皮肤包的内容按作者原文显示，不自动翻译。
+
 ## 鼠标追踪、动效与可调项（对齐千问插件 v1.1.0）
 
 - **鼠标追踪**：移动时壁纸和柔光跟随指针做轻微 2.5D 视差漂移；沿轨迹洒下当前主题的落瓣 / 星尘 / 金箔。**没有鼠标光晕**（光晕圆已彻底移除）。
@@ -109,6 +119,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 - CSS 全部 scope 在 `html.qwen-skinned` 下；关掉皮肤时只移除这一个 class，官方外观原样恢复。
 - 持久化用 Cookie（localhost Cookie 不区分端口）而不是 localStorage（每个随机端口一份），并用 localStorage 兜底。
 - 兼容浅色 / 深色两套主题 palette；7 套里「云间茶会」「墨韵宣纸」为 light。
+- 界面语言在 `qwen-skin.js` 由 `syncLanguage(deskCode)` 统一裁决：桌面 `general.language`（用户 + 当前工作区合并后的值；安装快照 + vault `/boot` 实时值，`auto` 视为未指定）优先，`navigator.language` 兜底；`STR` 字典每键存 `[中文, 英文]` 二元组，`L()` / `LT()`（带占位符）取词，同时把 `<html>` 写成 `data-qs-lang="zh|en"`，CSS 中含中文 `content` 的规则各配一条 `[data-qs-lang="en"]` 覆盖。每次打开面板会重取 `/boot`；带回的语言与当前不同时热重建面板文案（`modalInner` + `bindPanelNodes`），不必重开页面。
 
 ## 更新日志
 
