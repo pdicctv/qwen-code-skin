@@ -25,10 +25,11 @@
   var STR = {
     dockAria: ['打开千问大小姐皮肤面板', 'Open the Lady Qwen skin panel'],
     dockLabel: ['皮肤', 'Skin'],
-    quickTip: ['打开皮肤设置（Ctrl + Shift + K）', 'Open skin settings (Ctrl + Shift + K)'],
-    hideUiHint: ['界面已隐藏 · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> 显示界面', 'Interface hidden · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> to show it again'],
+    quickTip: ['打开皮肤设置（{keys}）', 'Open skin settings ({keys})'],
+    hideUiHint: ['界面已隐藏 · <kbd data-hotkey-display="hotkeyHideUI"></kbd> 显示界面', 'Interface hidden · <kbd data-hotkey-display="hotkeyHideUI"></kbd> to show it again'],
     showUiBtn: ['显示 UI', 'Show UI'],
     mascotAria: ['千问大小姐陪伴挂件，点一下说话', 'Lady Qwen companion — click to say hi'],
+    mascotTip: ['拖动移动 · 滚轮缩放 · 点击说话', 'Drag to move · Wheel to resize · Click to talk'],
     introBrand: ['THEME STUDIO · 千问大小姐', 'THEME STUDIO · LADY QWEN'],
     introChip1: ['壁纸 · 配色', 'Wallpaper · Palette'],
     introChip2: ['光效 · 花瓣', 'Glow · Petals'],
@@ -47,7 +48,7 @@
     pastePlaceholder: ['把 AI 生成的皮肤包 JSON 粘贴到这里…', 'Paste the AI-generated skin pack JSON here…'],
     cancelBtn: ['取消', 'Cancel'],
     parseBtn: ['解析并预览', 'Parse & preview'],
-    footHint: ['<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> 换肤面板　·　<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> 隐藏 / 显示界面　·　<kbd>Esc</kbd> 关闭', '<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> skin panel · <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> hide / show UI · <kbd>Esc</kbd> close'],
+    footHint: ['<kbd data-hotkey-display="hotkeyPanel"></kbd> 换肤面板　·　<kbd data-hotkey-display="hotkeyHideUI"></kbd> 隐藏 / 显示界面　·　<kbd>Esc</kbd> 关闭', '<kbd data-hotkey-display="hotkeyPanel"></kbd> skin panel · <kbd data-hotkey-display="hotkeyHideUI"></kbd> hide / show UI · <kbd>Esc</kbd> close'],
     currentPrefix: ['当前：', 'Current: '],
     toggleOffLabel: ['切回原版外观', 'Switch to default look'],
     toggleOnLabel: ['启用皮肤外观', 'Enable skin look'],
@@ -64,15 +65,28 @@
     tgParticles: ['背景粒子与鼠标光轨', 'Ambient particles & cursor trail'],
     tgParallax: ['2.5D 视差与呼吸活感', '2.5D parallax & breathing motion'],
     tgIntro: ['启动全屏开场动画', 'Full-screen intro on startup'],
-    tgHideUI: ['隐藏界面（专注模式）<kbd class="qs-toggle-key">Ctrl+Shift+H</kbd>', 'Hide interface (focus mode)<kbd class="qs-toggle-key">Ctrl+Shift+H</kbd>'],
+    tgHideUI: ['隐藏界面（专注模式）<kbd class="qs-toggle-key" data-hotkey-display="hotkeyHideUI"></kbd>', 'Hide interface (focus mode)<kbd class="qs-toggle-key" data-hotkey-display="hotkeyHideUI"></kbd>'],
     tgHideDock: ['隐藏左下角「皮肤」按钮', 'Hide the bottom-left "Skin" button'],
+    hideDockTip: ['小贴士：按 {keys} 可隐藏 / 显示 ✿ 图标', 'Tip: press {keys} to hide / show the ✿ icon'],
+    hotkeysTitle: ['快捷键绑定', 'Keyboard shortcuts'],
+    hotkeysSub: ['点击按键即可重绑', 'Click a key combo to rebind'],
+    hkPanel: ['打开 / 关闭换肤面板', 'Open / close skin panel'],
+    hkHideUI: ['隐藏 / 显示界面（专注模式）', 'Hide / show interface (focus mode)'],
+    hkBlossom: ['隐藏 / 显示 ✿ 图标（需开启「隐藏皮肤按钮」）', 'Hide / show the ✿ icon (requires "Hide Skin button")'],
+    hkReset: ['恢复默认快捷键', 'Reset shortcuts'],
+    hkRecording: ['请按新快捷键…', 'Press a shortcut…'],
+    hkHelp: ['点击右侧按键可重新绑定；任意按键均可（单键会全局生效），重复组合会同时触发；按 Esc 取消。', 'Click a key combo to rebind; any key works (single keys act globally), duplicate combos fire all matching actions; press Esc to cancel.'],
+    hkDuplicate: ['已保存；与「{names}」重复，按下时会同时触发这些动作', 'Saved; duplicates "{names}" — all matching actions will fire'],
     slWpOpacity: ['壁纸显示透明度', 'Wallpaper opacity'],
     slWpBlur: ['壁纸景深模糊', 'Wallpaper depth blur'],
+    slWpBreathe: ['背景呼吸缩放', 'Wallpaper breathing zoom'],
+    slWpBreatheSpeed: ['背景呼吸速度', 'Wallpaper breathing speed'],
     slSurface: ['侧栏与输入框毛玻璃不透明度', 'Sidebar & input frosted glass'],
     slBubble: ['对话框透明度', 'Message bubble opacity'],
     slScrim: ['居中阅读保护柔雾', 'Center reading scrim'],
     slWpPosX: ['壁纸横向构图对齐', 'Wallpaper horizontal framing'],
     slMascotOpacity: ['挂件透明度', 'Mascot opacity'],
+    slMascotScale: ['看板娘大小', 'Mascot size'],
     segRadius: ['组件圆角气质', 'Corner style'],
     optSoft: ['柔和萌系', 'Soft & cute'],
     optBalanced: ['经典平衡', 'Classic balance'],
@@ -254,11 +268,83 @@
   var state = { themeId: DEFAULT_THEME, enabled: true };
   var appliedTokenKeys = [];
   var DEFAULT_PREFS = {
-    wpOpacity: 100, wpBlur: 0, surfaceOpacity: 80, bubbleOpacity: 80, scrimOpacity: 100, wpPosX: 32,
-    radiusStyle: 'soft', mascotMode: 'none', mascotOpacity: 90,
+    wpOpacity: 100, wpBlur: 0, wpBreathe: 9, wpBreatheSpeed: 1, surfaceOpacity: 80, bubbleOpacity: 80, scrimOpacity: 100, wpPosX: 32,
+    radiusStyle: 'soft', mascotMode: 'none', mascotOpacity: 90, mascotScale: 100, mascotRight: 18, mascotBottom: 86,
     particlesEnabled: true, clickEffects: true, parallaxEnabled: true,
-    introEnabled: true, introFrequency: 'session', hideUI: false, hideDock: false
+    introEnabled: true, introFrequency: 'session', hideUI: false, hideDock: false, hideBlossom: false,
+    hotkeyPanel: 'Ctrl+Shift+KeyK', hotkeyHideUI: 'Ctrl+Shift+KeyH', hotkeyBlossom: 'Ctrl+Shift+Backquote'
   };
+  var HOTKEY_ACTIONS = [
+    ['hotkeyPanel', 'hkPanel'],
+    ['hotkeyHideUI', 'hkHideUI'],
+    ['hotkeyBlossom', 'hkBlossom']
+  ];
+  var capturingHotkey = '';
+  function isHotkeyCode(code) {
+    code = String(code || '');
+    if (!code) return false;
+    return !/^(?:Control|Shift|Alt|Meta|OS)(?:Left|Right)?$/.test(code);
+  }
+  function parseHotkey(value) {
+    if (typeof value !== 'string') return null;
+    var parts = value.split('+');
+    var code = parts.pop();
+    if (!isHotkeyCode(code)) return null;
+    var out = { ctrl: false, alt: false, shift: false, meta: false, code: code };
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i] === 'Ctrl') out.ctrl = true;
+      else if (parts[i] === 'Alt') out.alt = true;
+      else if (parts[i] === 'Shift') out.shift = true;
+      else if (parts[i] === 'Meta') out.meta = true;
+      else return null;
+    }
+    return out;
+  }
+  function hotkeyFromEvent(e) {
+    if (!e || !isHotkeyCode(e.code)) return null;
+    var parts = [];
+    if (e.ctrlKey) parts.push('Ctrl');
+    if (e.altKey) parts.push('Alt');
+    if (e.shiftKey) parts.push('Shift');
+    if (e.metaKey) parts.push('Meta');
+    parts.push(e.code);
+    return parts.join('+');
+  }
+  function hotkeyCodeLabel(code, shift) {
+    if (code.indexOf('Key') === 0) return code.slice(3);
+    if (code.indexOf('Digit') === 0) return code.slice(5);
+    if (code === 'Backquote') return shift ? '~' : '`';
+    var map = {
+      Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+      Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Space: 'Space',
+      Escape: 'Esc', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Del',
+      Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+      ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'
+    };
+    return map[code] || code;
+  }
+  function hotkeyDisplay(value) {
+    var k = parseHotkey(value);
+    if (!k) return String(value || '');
+    var parts = [];
+    if (k.ctrl) parts.push('Ctrl');
+    if (k.alt) parts.push('Alt');
+    if (k.shift) parts.push('Shift');
+    if (k.meta) parts.push('Win');
+    parts.push(hotkeyCodeLabel(k.code, k.shift));
+    return parts.join(' + ');
+  }
+  function hotkeyMatches(value, e) {
+    var k = parseHotkey(value);
+    if (!k) return false;
+    return !!e.ctrlKey === k.ctrl && !!e.altKey === k.alt && !!e.shiftKey === k.shift && !!e.metaKey === k.meta && e.code === k.code;
+  }
+  function hotkeyActionLabel(prefKey) {
+    for (var i = 0; i < HOTKEY_ACTIONS.length; i++) {
+      if (HOTKEY_ACTIONS[i][0] === prefKey) return L(HOTKEY_ACTIONS[i][1]);
+    }
+    return prefKey;
+  }
   var prefs = Object.assign({}, DEFAULT_PREFS);
   var prefSaveTimer = 0;
   function savePrefsNow() {
@@ -291,11 +377,14 @@
     PREF_SLIDERS = [
       ['wpOpacity', L('slWpOpacity'), 10, 100, 1, '%'],
       ['wpBlur', L('slWpBlur'), 0, 14, 1, ' px'],
+      ['wpBreathe', L('slWpBreathe'), 0, 20, 1, '%'],
+      ['wpBreatheSpeed', L('slWpBreatheSpeed'), 0.2, 3, 0.1, '×'],
       ['surfaceOpacity', L('slSurface'), 45, 98, 1, '%'],
       ['bubbleOpacity', L('slBubble'), 10, 100, 1, '%'],
       ['scrimOpacity', L('slScrim'), 0, 100, 1, '%'],
       ['wpPosX', L('slWpPosX'), 20, 100, 1, '%'],
-      ['mascotOpacity', L('slMascotOpacity'), 20, 100, 1, '%']
+      ['mascotOpacity', L('slMascotOpacity'), 20, 100, 1, '%'],
+      ['mascotScale', L('slMascotScale'), 50, 150, 5, '%']
     ];
     PREF_SEGS = [
       ['radiusStyle', L('segRadius'), [['soft', L('optSoft')], ['balanced', L('optBalanced')], ['sharp', L('optSharp')]]],
@@ -394,6 +483,15 @@
       });
     }
   } catch (e) { /* keep defaults */ }
+  HOTKEY_ACTIONS.forEach(function (action) {
+    if (!parseHotkey(prefs[action[0]])) prefs[action[0]] = DEFAULT_PREFS[action[0]];
+  });
+  var loadedBreathe = Number(prefs.wpBreathe);
+  prefs.wpBreathe = isFinite(loadedBreathe) ? Math.max(0, Math.min(20, loadedBreathe)) : DEFAULT_PREFS.wpBreathe;
+  var loadedBreatheSpeed = Number(prefs.wpBreatheSpeed);
+  prefs.wpBreatheSpeed = isFinite(loadedBreatheSpeed) ? Math.max(0.2, Math.min(3, loadedBreatheSpeed)) : DEFAULT_PREFS.wpBreatheSpeed;
+  var loadedMascotScale = Number(prefs.mascotScale);
+  prefs.mascotScale = isFinite(loadedMascotScale) ? Math.max(50, Math.min(150, loadedMascotScale)) : DEFAULT_PREFS.mascotScale;
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -773,6 +871,7 @@
   /* ---------------- persisted appearance prefs ------------------------- */
   var introPlaying = false, introTimer = 0, introOutTimer = 0;
   var mascotLineIndex = -1, mascotTimer = 0;
+  var mascotDrag = null, mascotDraggedAt = 0;
 
   function syncHideUI() {
     var hidden = !!(state.enabled && prefs.hideUI);
@@ -783,9 +882,13 @@
   function applyPrefs() {
     root.style.setProperty('--qs-wp-opacity', String(prefs.wpOpacity / 100));
     root.style.setProperty('--qs-wp-blur', prefs.wpBlur + 'px');
+    root.style.setProperty('--qs-wp-min', '1.035');
+    root.style.setProperty('--qs-wp-max', (1.035 + prefs.wpBreathe / 100).toFixed(3));
+    root.style.setProperty('--qs-wp-breathe-dur', (30 / prefs.wpBreatheSpeed).toFixed(2) + 's');
     root.style.setProperty('--qs-wp-x', prefs.wpPosX + '%');
     root.style.setProperty('--qs-scrim-opacity', String(prefs.scrimOpacity / 100));
     root.style.setProperty('--qs-mascot-opacity', String(prefs.mascotOpacity / 100));
+    root.style.setProperty('--qs-mascot-scale', String(prefs.mascotScale / 100));
     var s = prefs.surfaceOpacity;
     root.style.setProperty('--qs-surf-side-1', Math.round(Math.min(100, s * 1.1)) + '%');
     root.style.setProperty('--qs-surf-side-2', Math.round(s * 0.75) + '%');
@@ -800,6 +903,7 @@
     root.classList.toggle('qs-no-parallax', !prefs.parallaxEnabled);
     root.classList.toggle('qs-no-intro', !prefs.introEnabled);
     root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
+    root.classList.toggle('qs-hide-blossom', !!prefs.hideBlossom);
     syncHideUI();
     syncMascot();
     if (ui.modal) syncPrefsUI();
@@ -811,7 +915,7 @@
   }
 
   function syncPrefsUI() {
-    if (!ui.modal) return;
+    if (!ui.modal) { refreshHotkeyUI(); return; }
     var nodes = ui.modal.querySelectorAll('[data-pref]');
     for (var i = 0; i < nodes.length; i++) {
       var key = nodes[i].getAttribute('data-pref');
@@ -829,6 +933,62 @@
       var out = ui.modal.querySelector('[data-readout="' + item[0] + '"]');
       if (out) out.textContent = prefs[item[0]] + item[5];
     }
+    refreshHotkeyUI();
+  }
+
+  function syncQuickTip() {
+    if (!ui.quick) return;
+    var text = LT('quickTip', '{keys}', hotkeyDisplay(prefs.hotkeyPanel));
+    ui.quick.title = text;
+    ui.quick.setAttribute('aria-label', text);
+  }
+
+  function refreshHotkeyUI() {
+    var nodes = document.querySelectorAll('[data-hotkey-display]');
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute('data-hotkey-display');
+      if (key in DEFAULT_PREFS) nodes[i].textContent = hotkeyDisplay(prefs[key]);
+    }
+    if (ui.modal) {
+      var keys = ui.modal.querySelectorAll('[data-hotkey-action]');
+      for (var j = 0; j < keys.length; j++) {
+        var action = keys[j].getAttribute('data-hotkey-action');
+        keys[j].textContent = capturingHotkey === action ? L('hkRecording') : hotkeyDisplay(prefs[action]);
+        keys[j].classList.toggle('qs-listening', capturingHotkey === action);
+      }
+      var tip = ui.modal.querySelector('#qs-hide-dock-tip');
+      if (tip) {
+        tip.hidden = !prefs.hideDock;
+        tip.textContent = LT('hideDockTip', '{keys}', hotkeyDisplay(prefs.hotkeyBlossom));
+      }
+    }
+    syncQuickTip();
+  }
+
+  function setHotkeyStatus(text, isError) {
+    if (!ui.modal) return;
+    var el = ui.modal.querySelector('#qs-hotkey-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('qs-error', !!isError);
+  }
+
+  function setCapturingHotkey(action) {
+    capturingHotkey = action || '';
+    setHotkeyStatus(L('hkHelp'), false);
+    refreshHotkeyUI();
+    if (capturingHotkey && ui.modal) {
+      var btn = ui.modal.querySelector('[data-hotkey-action="' + capturingHotkey + '"]');
+      if (btn && btn.focus) btn.focus();
+    }
+  }
+
+  function resetHotkeys() {
+    HOTKEY_ACTIONS.forEach(function (action) { prefs[action[0]] = DEFAULT_PREFS[action[0]]; });
+    capturingHotkey = '';
+    savePrefsSoon();
+    setHotkeyStatus(L('hkHelp'), false);
+    refreshHotkeyUI();
   }
 
   function setPref(key, value) {
@@ -864,6 +1024,93 @@
     var img = ui.mascot.querySelector('.qs-mascot-btn img');
     if (img) img.src = themeMascot(t, mode);
     if (!ui.mascot.classList.contains('qs-mascot-speaking')) ui.mascot.classList.remove('qs-mascot-speaking');
+    applyMascotPosition();
+  }
+
+  function applyMascotPosition() {
+    var r = Number(prefs.mascotRight);
+    var b = Number(prefs.mascotBottom);
+    if (!isFinite(r)) r = DEFAULT_PREFS.mascotRight;
+    if (!isFinite(b)) b = DEFAULT_PREFS.mascotBottom;
+    if (ui.mascot && !ui.mascot.hidden) {
+      var btn = ui.mascot.querySelector('.qs-mascot-btn');
+      if (btn) {
+        var rect = btn.getBoundingClientRect();
+        var vw = window.innerWidth || 1280;
+        var vh = window.innerHeight || 800;
+        var maxR = Math.max(4, vw - rect.width - 4);
+        var maxB = Math.max(4, vh - rect.height - 4);
+        r = Math.min(Math.max(r, 4), maxR);
+        b = Math.min(Math.max(b, 4), maxB);
+      }
+    }
+    root.style.setProperty('--qs-mascot-r', Math.round(r) + 'px');
+    root.style.setProperty('--qs-mascot-b', Math.round(b) + 'px');
+  }
+
+  function onMascotPointerDown(e) {
+    if (!ui.mascot || (e.button !== undefined && e.button !== 0)) return;
+    var btn = e.currentTarget;
+    var rect = btn.getBoundingClientRect();
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 800;
+    mascotDrag = {
+      pointerId: e.pointerId, btn: btn, startX: e.clientX, startY: e.clientY,
+      startRight: vw - rect.right, startBottom: vh - rect.bottom,
+      btnWidth: rect.width, btnHeight: rect.height, moved: false, lastRight: null, lastBottom: null
+    };
+    try {
+      if (btn.setPointerCapture && e.pointerId !== undefined) btn.setPointerCapture(e.pointerId);
+    } catch (err) { /* pointer capture is optional */ }
+  }
+
+  function onMascotPointerMove(e) {
+    if (!mascotDrag || e.pointerId !== mascotDrag.pointerId) return;
+    var dx = e.clientX - mascotDrag.startX;
+    var dy = e.clientY - mascotDrag.startY;
+    if (!mascotDrag.moved) {
+      if (Math.abs(dx) + Math.abs(dy) < 4) return;
+      mascotDrag.moved = true;
+      if (ui.mascot) ui.mascot.classList.add('qs-mascot-dragging');
+    }
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 800;
+    var maxR = Math.max(4, vw - mascotDrag.btnWidth - 4);
+    var maxB = Math.max(4, vh - mascotDrag.btnHeight - 4);
+    var r = Math.min(Math.max(mascotDrag.startRight - dx, 4), maxR);
+    var b = Math.min(Math.max(mascotDrag.startBottom - dy, 4), maxB);
+    mascotDrag.lastRight = r;
+    mascotDrag.lastBottom = b;
+    root.style.setProperty('--qs-mascot-r', Math.round(r) + 'px');
+    root.style.setProperty('--qs-mascot-b', Math.round(b) + 'px');
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function onMascotPointerUp(e) {
+    if (!mascotDrag || e.pointerId !== mascotDrag.pointerId) return;
+    var d = mascotDrag;
+    mascotDrag = null;
+    if (ui.mascot) ui.mascot.classList.remove('qs-mascot-dragging');
+    try {
+      if (d.btn && d.btn.releasePointerCapture && d.btn.hasPointerCapture && d.btn.hasPointerCapture(d.pointerId)) {
+        d.btn.releasePointerCapture(d.pointerId);
+      }
+    } catch (err) { /* ignore */ }
+    if (d.moved) {
+      prefs.mascotRight = Math.round(d.lastRight != null ? d.lastRight : d.startRight);
+      prefs.mascotBottom = Math.round(d.lastBottom != null ? d.lastBottom : d.startBottom);
+      mascotDraggedAt = Date.now();
+      savePrefsSoon();
+      applyMascotPosition();
+    }
+  }
+
+  function onMascotWheel(e) {
+    if (!ui.mascot || ui.mascot.hidden) return;
+    e.preventDefault();
+    var cur = Number(prefs.mascotScale) || 100;
+    var next = Math.min(150, Math.max(50, cur + (e.deltaY < 0 ? 5 : -5)));
+    if (next !== cur) setPref('mascotScale', next);
   }
 
   function mascotSay() {
@@ -956,7 +1203,8 @@
       '<summary><span>' + L('studioTitle') + '</span><span class="qs-studio-sub">' + L('studioSub') + '</span></summary>' +
       '<div class="qs-studio-body"><div class="qs-toggles">';
     PREF_TOGGLES.forEach(function (item) {
-      h += '<label class="qs-toggle"><input type="checkbox" data-pref="' + item[0] + '"><span>' + item[1] + '</span></label>';
+      var tip = item[0] === 'hideDock' ? '<small class="qs-toggle-tip" id="qs-hide-dock-tip" hidden></small>' : '';
+      h += '<label class="qs-toggle"><input type="checkbox" data-pref="' + item[0] + '"><span>' + item[1] + tip + '</span></label>';
     });
     h += '</div><div class="qs-sliders">';
     PREF_SLIDERS.forEach(function (item) {
@@ -974,6 +1222,20 @@
     });
     h += '<div class="qs-studio-actions"><button type="button" class="qs-btn" data-qs-action="preview-intro">' + L('previewIntroBtn') + '</button>' +
       '<button type="button" class="qs-btn" data-qs-action="reset-prefs">' + L('resetPrefsBtn') + '</button></div>' +
+      '</div></details>';
+    return h;
+  }
+
+  function hotkeysMarkup() {
+    var h = '<details class="qs-studio qs-hotkeys" id="qs-hotkeys">' +
+      '<summary><span>' + L('hotkeysTitle') + '</span><span class="qs-studio-sub">' + L('hotkeysSub') + '</span></summary>' +
+      '<div class="qs-studio-body">';
+    HOTKEY_ACTIONS.forEach(function (action) {
+      h += '<div class="qs-hotkey-row"><span>' + L(action[1]) + '</span>' +
+        '<button type="button" class="qs-hotkey-key" data-hotkey-action="' + action[0] + '">' + esc(hotkeyDisplay(prefs[action[0]])) + '</button></div>';
+    });
+    h += '<div class="qs-hotkey-foot"><span class="qs-hotkey-status" id="qs-hotkey-status" role="status">' + L('hkHelp') + '</span>' +
+      '<button type="button" class="qs-btn" data-hotkey-reset="1">' + L('hkReset') + '</button></div>' +
       '</div></details>';
     return h;
   }
@@ -1075,6 +1337,7 @@
     if (state.enabled) motionWake(); else resetMotion();
     syncHideUI();
     root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
+    root.classList.toggle('qs-hide-blossom', !!prefs.hideBlossom);
     syncMascot();
     syncAmbient(true);
     refreshPicker();
@@ -1085,11 +1348,14 @@
     if (introPlaying) closeIntro();
     ui.modal.hidden = false;
     refreshPicker();
+    refreshHotkeyUI();
+    setHotkeyStatus(L('hkHelp'), false);
     requestVaultSkins();
     window.setTimeout(function () { if (ui.closeBtn) ui.closeBtn.focus(); }, 20);
   }
   function closePanel() {
     if (!ui.modal) return;
+    capturingHotkey = '';
     flushPrefsSave();
     ui.modal.hidden = true;
     if (ui.dock) ui.dock.focus({ preventScroll: true });
@@ -1399,6 +1665,7 @@
         '</div>' +
         '<div class="qs-theme-grid" id="qs-theme-grid">' + THEMES.map(cardMarkup).join('') + '</div>' +
         prefsMarkup() +
+        hotkeysMarkup() +
         '<div class="qs-foot">' +
           '<div class="qs-hint">' + L('footHint') + '</div>' +
           '<div class="qs-actions"><span class="qs-current" id="qs-current"></span><button type="button" class="qs-btn" id="qs-toggle-skin">' + L('toggleOffLabel') + '</button></div>' +
@@ -1438,19 +1705,23 @@
     }
   }
   function refreshPanelLanguage() {
+    capturingHotkey = '';
     if (ui.dock) {
       ui.dock.setAttribute('aria-label', L('dockAria'));
       var dl = ui.dock.querySelector('.qs-dock-label');
       if (dl) dl.textContent = L('dockLabel');
     }
-    if (ui.quick) { ui.quick.title = L('quickTip'); ui.quick.setAttribute('aria-label', L('quickTip')); }
+    syncQuickTip();
     if (ui.hideHint) {
       ui.hideHint.innerHTML = '<span class="qs-hide-dot"></span><span>' + L('hideUiHint') + '</span>' +
         '<button type="button" data-qs-action="show-ui">' + L('showUiBtn') + '</button>';
     }
     if (ui.mascot) {
       var mb = ui.mascot.querySelector('.qs-mascot-btn');
-      if (mb) mb.setAttribute('aria-label', L('mascotAria'));
+      if (mb) {
+        mb.setAttribute('aria-label', L('mascotAria'));
+        mb.title = L('mascotTip');
+      }
     }
     var activeTheme = findTheme(state.themeId);
     if (activeTheme) {
@@ -1502,8 +1773,9 @@
     var quick = document.createElement('button');
     quick.type = 'button';
     quick.id = 'qwen-skin-quick';
-    quick.title = L('quickTip');
-    quick.setAttribute('aria-label', L('quickTip'));
+    var quickTipText = LT('quickTip', '{keys}', hotkeyDisplay(prefs.hotkeyPanel));
+    quick.title = quickTipText;
+    quick.setAttribute('aria-label', quickTipText);
     quick.innerHTML = '<span class="qs-quick-mark" aria-hidden="true">✿</span>';
     document.body.appendChild(quick);
     ui.quick = quick;
@@ -1518,6 +1790,7 @@
       '<button type="button" data-qs-action="show-ui">' + L('showUiBtn') + '</button>';
     document.body.appendChild(hideHint);
     ui.hideHint = hideHint;
+    refreshHotkeyUI();
     hideHint.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-qs-action="show-ui"]')) {
         e.preventDefault();
@@ -1534,8 +1807,19 @@
       '<img alt="" draggable="false"></button>';
     document.body.appendChild(mascot);
     ui.mascot = mascot;
-    mascot.querySelector('.qs-mascot-btn').addEventListener('click', function (e) {
+    var mascotBtn = mascot.querySelector('.qs-mascot-btn');
+    var mascotImg = mascotBtn.querySelector('img');
+    mascotBtn.title = L('mascotTip');
+    if (mascotImg) mascotImg.addEventListener('load', applyMascotPosition);
+    mascotBtn.addEventListener('pointerdown', onMascotPointerDown);
+    mascotBtn.addEventListener('wheel', onMascotWheel, { passive: false });
+    window.addEventListener('pointermove', onMascotPointerMove, { passive: false });
+    window.addEventListener('pointerup', onMascotPointerUp);
+    window.addEventListener('pointercancel', onMascotPointerUp);
+    window.addEventListener('resize', applyMascotPosition);
+    mascotBtn.addEventListener('click', function (e) {
       e.preventDefault();
+      if (Date.now() - mascotDraggedAt < 350) return;
       mascotSay();
     });
 
@@ -1581,6 +1865,20 @@
     modal.addEventListener('change', onPrefInput);
     modal.addEventListener('click', function (e) {
       if (e.target === modal) { closePanel(); return; }
+      var hotkeyEl = e.target.closest ? e.target.closest('[data-hotkey-action]') : null;
+      if (hotkeyEl) {
+        e.preventDefault();
+        var hotkeyAction = hotkeyEl.getAttribute('data-hotkey-action');
+        setCapturingHotkey(capturingHotkey === hotkeyAction ? '' : hotkeyAction);
+        return;
+      }
+      var hotkeyResetEl = e.target.closest ? e.target.closest('[data-hotkey-reset]') : null;
+      if (hotkeyResetEl) {
+        e.preventDefault();
+        resetHotkeys();
+        return;
+      }
+      if (capturingHotkey) setCapturingHotkey('');
       var actionEl = e.target.closest ? e.target.closest('[data-qs-action]') : null;
       if (actionEl) {
         var action = actionEl.getAttribute('data-qs-action');
@@ -1641,17 +1939,52 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) flushPrefsSave(); });
 
     window.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && introPlaying) { e.preventDefault(); closeIntro(); return; }
-      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyK' || e.key === 'K' || e.key === 'k')) {
-        e.preventDefault(); e.stopImmediatePropagation(); togglePanel(); return;
-      }
-      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyH' || e.key === 'H' || e.key === 'h')) {
-        if (state.enabled) {
+      if (capturingHotkey) {
+        if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
           e.preventDefault(); e.stopImmediatePropagation();
-          setPref('hideUI', !prefs.hideUI);
+          setCapturingHotkey('');
+          return;
         }
+        if (e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Meta' || !e.code) return;
+        var binding = hotkeyFromEvent(e);
+        if (!binding) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        var duplicateNames = [];
+        for (var hi = 0; hi < HOTKEY_ACTIONS.length; hi++) {
+          var otherKey = HOTKEY_ACTIONS[hi][0];
+          if (otherKey !== capturingHotkey && prefs[otherKey] === binding) duplicateNames.push(hotkeyActionLabel(otherKey));
+        }
+        var hotkeyAction = capturingHotkey;
+        capturingHotkey = '';
+        setPref(hotkeyAction, binding);
+        if (duplicateNames.length) {
+          setHotkeyStatus(LT('hkDuplicate', '{names}', duplicateNames.join(LANG === 1 ? ', ' : '、')), true);
+        } else {
+          setHotkeyStatus(L('hkHelp'), false);
+        }
+        refreshHotkeyUI();
         return;
       }
+      if (e.key === 'Escape' && introPlaying) { e.preventDefault(); closeIntro(); return; }
+      var matchedHotkey = false;
+      if (hotkeyMatches(prefs.hotkeyPanel, e)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!e.repeat) togglePanel();
+        matchedHotkey = true;
+      }
+      if (hotkeyMatches(prefs.hotkeyHideUI, e)) {
+        if (state.enabled) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (!e.repeat) setPref('hideUI', !prefs.hideUI);
+          matchedHotkey = true;
+        }
+      }
+      if (prefs.hideDock && hotkeyMatches(prefs.hotkeyBlossom, e)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!e.repeat) setPref('hideBlossom', !prefs.hideBlossom);
+        matchedHotkey = true;
+      }
+      if (matchedHotkey) return;
       if (e.key === 'Escape' && modal && !modal.hidden) { e.preventDefault(); closePanel(); }
     }, true);
 
