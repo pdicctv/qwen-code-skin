@@ -391,7 +391,9 @@ html.qwen-skinned [data-web-shell-user-bubble] {
 }
 
 /* ---------- composer glass card ---------------------------------------- */
-html.qwen-skinned [class*="_content_yo0jd_45"] {
+/* Qwen Code Desktop 0.33.1: use the stable data attributes instead of the
+ * hashed CSS-module classes (_content_104o3_45 / _container_104o3_18). */
+html.qwen-skinned [data-web-shell-composer-content] {
   background:
     linear-gradient(158deg,
       color-mix(in srgb, var(--ty-background-input) var(--qs-surf-input-1, 82%), transparent) 0%,
@@ -406,8 +408,8 @@ html.qwen-skinned [class*="_content_yo0jd_45"] {
     inset 0 1px 0 rgba(255, 255, 255, .12) !important;
   transition: border-color .2s ease, box-shadow .2s ease;
 }
-html.qwen-skinned [class*="_container_yo0jd_18"]:focus-within [class*="_content_yo0jd_45"],
-html.qwen-skinned [class*="_content_yo0jd_45"]:focus-within {
+html.qwen-skinned [data-web-shell-composer]:focus-within [data-web-shell-composer-content],
+html.qwen-skinned [data-web-shell-composer-content]:focus-within {
   border-color: color-mix(in srgb, var(--ty-text-theme) 76%, transparent) !important;
   box-shadow:
     0 22px 58px rgba(0, 0, 0, .34),
@@ -579,10 +581,10 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 #qwen-skin-modal .qs-current { color: var(--ty-text-secondary, #dcc6d4); font-size: 12px; }
 
 /* ---------- radius personalities --------------------------------------- */
-html.qwen-skinned[data-qs-radius="balanced"] [class*="_content_yo0jd_45"] { border-radius: 16px !important; }
+html.qwen-skinned[data-qs-radius="balanced"] [data-web-shell-composer-content] { border-radius: 16px !important; }
 html.qwen-skinned[data-qs-radius="balanced"] [class*="_newChatButton_"] { border-radius: 10px !important; }
 html[data-qs-radius="balanced"] #qwen-skin-modal .qs-theme-card { border-radius: 12px; }
-html.qwen-skinned[data-qs-radius="sharp"] [class*="_content_yo0jd_45"] { border-radius: 8px !important; }
+html.qwen-skinned[data-qs-radius="sharp"] [data-web-shell-composer-content] { border-radius: 8px !important; }
 html.qwen-skinned[data-qs-radius="sharp"] [class*="_newChatButton_"] { border-radius: 6px !important; }
 html[data-qs-radius="sharp"] #qwen-skin-modal .qs-theme-card { border-radius: 6px; }
 html[data-qs-radius="sharp"] #qwen-skin-dock { border-radius: 8px; }

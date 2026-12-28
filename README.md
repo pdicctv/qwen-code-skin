@@ -2,7 +2,9 @@
 
 # 千问大小姐 · Qwen Code 桌面换肤
 
-把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.32.0（Windows）** 的桌面皮肤。
+把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.33.1（Windows）** 的桌面皮肤。
+
+官方 Qwen Code Desktop 仓库：[QwenLM/qwen-code](https://github.com/QwenLM/qwen-code)；安装包下载：[Qwen Code Desktop 最新版](https://github.com/QwenLM/qwen-code/releases/tag/desktop-latest)。
 
 > 非官方项目，与 Qwen / 阿里巴巴无隶属关系。它会本地修改 Qwen Code Desktop 的 Web Shell 资源，升级 Qwen Code 后可能需要重新安装；内置 `uninstall.ps1` 可恢复官方外观。
 
@@ -56,13 +58,13 @@
 | `test-roundtrip.ps1` | 自动校验：原版 index.html 经安装 → 卸载 → 与原文件 SHA-256 一致，重复安装不漂移 |
 | `test-vault-auth.cjs` | 自动校验：vault 的令牌、Host、Origin、Referer 检查，导入→删除往返（含 defaults 透传），以及旧的 GET `/delete` 仍返回 404 |
 | `locate.ps1` | 自动定位 Qwen Code Desktop 的 Web Shell（注册表卸载信息 + 常见安装目录） |
-| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.32.0，CRLF 换行），用作往返自检参考 |
+| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.33.1，LF 换行），用作往返自检参考 |
 | `validate.cjs` | 零依赖静态校验：JS 语法、CSS 括号、7 套主题素材引用、孤立素材 / 重复素材 / BOM 检查 |
 | `build.ps1` | 一键校验 → 可选安装 → 重建工作区根目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
 
 ## 安装 / 更新
 
-环境要求：Windows 10/11、已安装官方 Qwen Code Desktop 0.32.0、内置 PowerShell 5.1。在项目目录运行（脚本是带 BOM 的 UTF-8，`-ExecutionPolicy Bypass` 用于绕过系统默认的脚本执行策略）：
+环境要求：Windows 10/11、已安装官方 Qwen Code Desktop 0.33.1、内置 PowerShell 5.1。在项目目录运行（脚本是带 BOM 的 UTF-8，`-ExecutionPolicy Bypass` 用于绕过系统默认的脚本执行策略）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restart

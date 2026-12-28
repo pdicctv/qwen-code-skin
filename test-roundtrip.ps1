@@ -10,9 +10,10 @@ $lines = Get-QwenSkinInsertLines
 
 if ($original -match 'QWEN_CODE_SKIN_START') { throw 'Reference app-backup/index.html already contains a skin block.' }
 
+$hasCrlf = $original.Contains("`r`n")
 $variants = @(
-    @{ Name = 'app-backup as-is (CRLF)'; Text = $original },
-    @{ Name = 'LF-normalized original'; Text = $original.Replace("`r`n", "`n") }
+    @{ Name = $(if ($hasCrlf) { 'app-backup as-is (CRLF)' } else { 'app-backup as-is (LF)' }); Text = $original },
+    @{ Name = $(if ($hasCrlf) { 'LF-normalized original' } else { 'CRLF-normalized original' }); Text = $(if ($hasCrlf) { $original.Replace("`r`n", "`n") } else { $original.Replace("`n", "`r`n") }) }
 )
 $passed = 0
 foreach ($variant in $variants) {

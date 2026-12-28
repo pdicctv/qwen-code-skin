@@ -25,7 +25,7 @@ if ($html -match 'QWEN_CODE_SKIN_START|qwen-skin/(?:debug-dump|dom-dump)') {
     throw '清理旧的皮肤注入标记失败。'
 }
 if ($html -notmatch '<div id="root"></div>') {
-    throw 'index.html 结构不符合 Qwen Code Desktop 0.32.0，已中止（没有写入任何文件）。'
+    throw 'index.html 结构不符合 Qwen Code Desktop 0.33.1，已中止（没有写入任何文件）。'
 }
 try {
     $newHtml = Add-QwenSkinBlock -Html $html -Lines (Get-QwenSkinInsertLines)
