@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -7,6 +8,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -18,8 +23,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Qwen Code Skin Installer")]
 [assembly: AssemblyCompany("pdicctv (community project)")]
 [assembly: AssemblyCopyright("非官方社区项目")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyFileVersion("2.0.1.0")]
 
 namespace QwenCodeSkinInstaller
 {
@@ -401,10 +406,500 @@ namespace QwenCodeSkinInstaller
         public InstallerException(string message) : base(message) { }
     }
 
+    internal static class WorkDirSecurity
+    {
+        internal const string WorkDirPrefix = "QwenCodeSkinSetup-";
+        private const int SeFileObject = 1;
+        private const uint LabelSecurityInformation = 0x00000010;
+        private const uint SddlRevision1 = 1;
+        private const byte MandatoryLabelAceType = 0x11;
+        private const uint HighMandatoryLevelRid = 0x2000;
+        private const byte ObjectInheritAce = 0x01;
+        private const byte ContainerInheritAce = 0x02;
+        private const int AclSizeInformationClass = 2;
+
+        private static readonly SecurityIdentifier LocalSystemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        private static readonly SecurityIdentifier AdministratorsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AclSizeInformation
+        {
+            public uint AceCount;
+            public uint AclBytesInUse;
+            public uint AclBytesFree;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AceHeader
+        {
+            public byte AceType;
+            public byte AceFlags;
+            public ushort AceSize;
+        }
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string stringSecurityDescriptor, uint revision, out IntPtr securityDescriptor, out uint securityDescriptorSize);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetSecurityDescriptorSacl(IntPtr securityDescriptor, out bool saclPresent, out IntPtr sacl, out bool saclDefaulted);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr LocalFree(IntPtr memory);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern uint SetNamedSecurityInfoW(string objectName, int objectType, uint securityInfo, IntPtr sidOwner, IntPtr sidGroup, IntPtr dacl, IntPtr sacl);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern uint GetNamedSecurityInfoW(string objectName, int objectType, uint securityInfo, out IntPtr sidOwner, out IntPtr sidGroup, out IntPtr dacl, out IntPtr sacl, out IntPtr securityDescriptor);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetAclInformation(IntPtr acl, out AclSizeInformation aclInformation, uint aclInformationLength, int aclInformationClass);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetAce(IntPtr acl, uint aceIndex, out IntPtr ace);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool IsValidSid(IntPtr sid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern IntPtr GetSidSubAuthority(IntPtr sid, uint subAuthority);
+
+        internal static bool IsProcessElevated()
+        {
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                if (identity == null) return false;
+                WindowsPrincipal principal = new WindowsPrincipal(identity);
+                return principal.IsInRole(WindowsBuiltInRole.Administrator);
+            }
+        }
+
+        internal static string CreateSecureDirectory(bool elevated)
+        {
+            string workDir = Path.Combine(Path.GetTempPath(), WorkDirPrefix + Guid.NewGuid().ToString("N").Substring(0, 12));
+            Directory.CreateDirectory(workDir);
+            string stage = "设置访问控制列表";
+            try
+            {
+                stage = "检查工作目录";
+                if ((File.GetAttributes(workDir) & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new InstallerException("临时工作目录是重解析点，已中止。");
+                }
+                if (elevated)
+                {
+                    stage = "设置高完整性标签";
+                    ApplyHighIntegrityLabel(workDir);
+                    stage = "校验高完整性标签";
+                    VerifyHighIntegrityLabel(workDir, true);
+                }
+                stage = "设置访问控制列表";
+                ApplyRestrictedAcl(workDir);
+                stage = "校验访问控制列表";
+                VerifyRestrictedAcl(workDir, true, true);
+                stage = "检查工作目录";
+                if (Directory.GetFileSystemEntries(workDir).Length != 0)
+                {
+                    throw new InstallerException("临时工作目录在解压前出现了意外内容，已中止。");
+                }
+                return workDir;
+            }
+            catch (InstallerException ex)
+            {
+                CleanDirectory(workDir);
+                if (elevated) throw new InstallerException("安装器正在以管理员身份运行，但临时工作目录的安全加固未通过：" + ex.Message);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                CleanDirectory(workDir);
+                if (elevated)
+                {
+                    throw new InstallerException("安装器正在以管理员身份运行，但无法加固临时工作目录（" + stage + "失败：" + ex.Message + "）。为避免提权风险，已中止，未运行任何脚本。");
+                }
+                throw new InstallerException("无法加固临时工作目录（" + stage + "失败：" + ex.Message + "）。已中止，未运行任何脚本。");
+            }
+        }
+
+        internal static void CleanDirectory(string directory)
+        {
+            try
+            {
+                if (!Directory.Exists(directory)) return;
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                {
+                    Directory.Delete(directory, false);
+                    return;
+                }
+                Directory.Delete(directory, true);
+            }
+            catch { }
+        }
+
+        internal static void ApplyRestrictedAcl(string directory)
+        {
+            SecurityIdentifier userSid;
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                if (identity == null || identity.User == null) throw new InvalidOperationException("无法确定当前用户的 SID。");
+                userSid = identity.User;
+            }
+            DirectorySecurity security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            InheritanceFlags inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            security.AddAccessRule(new FileSystemAccessRule(userSid, FileSystemRights.FullControl, inheritance, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(LocalSystemSid, FileSystemRights.FullControl, inheritance, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(AdministratorsSid, FileSystemRights.FullControl, inheritance, PropagationFlags.None, AccessControlType.Allow));
+            Directory.SetAccessControl(directory, security);
+        }
+
+        internal static void VerifyRestrictedAcl(string path, bool directory, bool requireProtected)
+        {
+            FileSystemSecurity security;
+            try
+            {
+                security = directory
+                    ? (FileSystemSecurity)Directory.GetAccessControl(path, AccessControlSections.Access)
+                    : File.GetAccessControl(path, AccessControlSections.Access);
+            }
+            catch (Exception ex)
+            {
+                throw new InstallerException("无法读取临时工作目录的访问控制列表（" + ex.Message + "），已中止。");
+            }
+            if (directory && requireProtected)
+            {
+                DirectorySecurity directorySecurity = security as DirectorySecurity;
+                if (directorySecurity == null || !directorySecurity.AreAccessRulesProtected)
+                {
+                    throw new InstallerException("临时工作目录没有关闭访问控制列表继承，已中止。");
+                }
+            }
+            HashSet<string> allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                if (identity == null || identity.User == null) throw new InstallerException("无法确定当前用户的安全标识符（SID），已中止。");
+                allowed.Add(identity.User.Value);
+            }
+            allowed.Add(LocalSystemSid.Value);
+            allowed.Add(AdministratorsSid.Value);
+            HashSet<string> present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (AuthorizationRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                FileSystemAccessRule fileRule = rule as FileSystemAccessRule;
+                if (fileRule == null || fileRule.AccessControlType != AccessControlType.Allow || fileRule.FileSystemRights != FileSystemRights.FullControl)
+                {
+                    throw new InstallerException("临时工作目录的访问控制列表包含非预期权限，已中止。");
+                }
+                SecurityIdentifier sid = fileRule.IdentityReference as SecurityIdentifier;
+                if (sid == null || !allowed.Contains(sid.Value))
+                {
+                    throw new InstallerException("临时工作目录的访问控制列表包含非预期账户，已中止。");
+                }
+                present.Add(sid.Value);
+            }
+            if (present.Count != allowed.Count)
+            {
+                throw new InstallerException("临时工作目录的访问控制列表缺少必要的访问项，已中止。");
+            }
+        }
+
+        internal static void ApplyHighIntegrityLabel(string directory)
+        {
+            IntPtr descriptor;
+            uint descriptorSize;
+            if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("S:(ML;OICI;NW;;;HI)", SddlRevision1, out descriptor, out descriptorSize))
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            try
+            {
+                bool saclPresent;
+                IntPtr sacl;
+                bool saclDefaulted;
+                if (!GetSecurityDescriptorSacl(descriptor, out saclPresent, out sacl, out saclDefaulted) || !saclPresent || sacl == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("无法生成高完整性标签的安全描述符。");
+                }
+                uint result = SetNamedSecurityInfoW(directory, SeFileObject, LabelSecurityInformation, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, sacl);
+                if (result != 0) throw new Win32Exception((int)result);
+            }
+            finally
+            {
+                if (descriptor != IntPtr.Zero) LocalFree(descriptor);
+            }
+        }
+
+        internal static void VerifyHighIntegrityLabel(string path, bool directoryRoot)
+        {
+            uint rid;
+            byte aceFlags;
+            bool found;
+            try
+            {
+                found = TryGetMandatoryLabelRid(path, out rid, out aceFlags);
+            }
+            catch (Exception ex)
+            {
+                throw new InstallerException("无法读取临时工作目录的完整性标签（" + ex.Message + "），已中止。");
+            }
+            if (!found || rid < HighMandatoryLevelRid)
+            {
+                throw new InstallerException("临时工作目录的高完整性标签缺失或级别不足，已中止（管理员运行时必须用高完整性标签保护临时文件）。");
+            }
+            if (directoryRoot && (aceFlags & (ObjectInheritAce | ContainerInheritAce)) != (ObjectInheritAce | ContainerInheritAce))
+            {
+                throw new InstallerException("临时工作目录的高完整性标签未启用继承，已中止。");
+            }
+        }
+
+        internal static bool TryGetMandatoryLabelRid(string path, out uint rid, out byte aceFlags)
+        {
+            rid = 0;
+            aceFlags = 0;
+            IntPtr sidOwner;
+            IntPtr sidGroup;
+            IntPtr dacl;
+            IntPtr sacl;
+            IntPtr descriptor;
+            uint result = GetNamedSecurityInfoW(path, SeFileObject, LabelSecurityInformation, out sidOwner, out sidGroup, out dacl, out sacl, out descriptor);
+            if (result != 0) throw new Win32Exception((int)result);
+            try
+            {
+                if (descriptor == IntPtr.Zero) return false;
+                bool saclPresent;
+                IntPtr labelAcl;
+                bool saclDefaulted;
+                if (!GetSecurityDescriptorSacl(descriptor, out saclPresent, out labelAcl, out saclDefaulted))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+                if (!saclPresent || labelAcl == IntPtr.Zero) return false;
+                AclSizeInformation info;
+                if (!GetAclInformation(labelAcl, out info, (uint)Marshal.SizeOf(typeof(AclSizeInformation)), AclSizeInformationClass))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+                for (uint i = 0; i < info.AceCount; i++)
+                {
+                    IntPtr ace;
+                    if (!GetAce(labelAcl, i, out ace)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                    AceHeader header = (AceHeader)Marshal.PtrToStructure(ace, typeof(AceHeader));
+                    if (header.AceType != MandatoryLabelAceType) continue;
+                    IntPtr labelSid = new IntPtr(ace.ToInt64() + 8);
+                    if (!IsValidSid(labelSid)) continue;
+                    IntPtr countPointer = GetSidSubAuthorityCount(labelSid);
+                    if (countPointer == IntPtr.Zero) continue;
+                    byte count = Marshal.ReadByte(countPointer);
+                    if (count == 0) continue;
+                    IntPtr ridPointer = GetSidSubAuthority(labelSid, (uint)(count - 1));
+                    if (ridPointer == IntPtr.Zero) continue;
+                    rid = (uint)Marshal.ReadInt32(ridPointer);
+                    aceFlags = header.AceFlags;
+                    return true;
+                }
+                return false;
+            }
+            finally
+            {
+                if (descriptor != IntPtr.Zero) LocalFree(descriptor);
+            }
+        }
+    }
+
+    internal sealed class PayloadManifest
+    {
+        public readonly Dictionary<string, byte[]> Files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> Directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static class PayloadFiles
+    {
+        private const string PayloadResourceName = "payload.zip";
+        private const int CopyBufferSize = 81920;
+
+        internal static string NormalizePath(string path)
+        {
+            string full = Path.GetFullPath(path);
+            string root = Path.GetPathRoot(full) ?? "";
+            if (full.Length > root.Length)
+            {
+                full = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            return full;
+        }
+
+        internal static PayloadManifest Extract(string destination)
+        {
+            string rootFull = NormalizePath(destination);
+            string rootPrefix = rootFull + Path.DirectorySeparatorChar;
+            PayloadManifest manifest = new PayloadManifest();
+            manifest.Directories.Add(rootFull);
+            using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadResourceName))
+            {
+                if (resource == null) throw new InstallerException("安装器内嵌资源缺失（payload.zip）。");
+                using (MemoryStream memory = new MemoryStream())
+                {
+                    resource.CopyTo(memory);
+                    memory.Position = 0;
+                    using (ZipArchive archive = new ZipArchive(memory, ZipArchiveMode.Read))
+                    {
+                        foreach (ZipArchiveEntry entry in archive.Entries)
+                        {
+                            string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                            if (relative.Length == 0)
+                            {
+                                manifest.Directories.Add(rootFull);
+                                continue;
+                            }
+                            if (relative.IndexOf(':') >= 0 || Path.IsPathRooted(relative))
+                            {
+                                throw new InstallerException("内嵌资源路径异常。");
+                            }
+                            string target = Path.GetFullPath(Path.Combine(rootFull, relative));
+                            if (!target.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                            {
+                                throw new InstallerException("内嵌资源路径异常。");
+                            }
+                            int unixType = (entry.ExternalAttributes >> 16) & 0xF000;
+                            if (unixType == 0xA000) throw new InstallerException("内嵌资源包含不支持的符号链接条目。");
+                            bool isDirectoryEntry = String.IsNullOrEmpty(entry.Name) ||
+                                entry.FullName.EndsWith("/", StringComparison.Ordinal) ||
+                                entry.FullName.EndsWith("\\", StringComparison.Ordinal);
+                            if (isDirectoryEntry)
+                            {
+                                EnsureDirectory(manifest, rootFull, target);
+                                continue;
+                            }
+                            string directory = Path.GetDirectoryName(target);
+                            if (!String.IsNullOrEmpty(directory)) EnsureDirectory(manifest, rootFull, directory);
+                            if (manifest.Files.ContainsKey(target)) throw new InstallerException("内嵌资源包含重复条目。");
+                            using (Stream input = entry.Open())
+                            using (FileStream output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            using (SHA256 sha = SHA256.Create())
+                            {
+                                byte[] buffer = new byte[CopyBufferSize];
+                                int read;
+                                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                                {
+                                    output.Write(buffer, 0, read);
+                                    sha.TransformBlock(buffer, 0, read, null, 0);
+                                }
+                                sha.TransformFinalBlock(new byte[0], 0, 0);
+                                output.Flush();
+                                manifest.Files[target] = sha.Hash;
+                            }
+                        }
+                    }
+                }
+            }
+            if (manifest.Files.Count == 0) throw new InstallerException("内嵌资源为空。");
+            return manifest;
+        }
+
+        private static void EnsureDirectory(PayloadManifest manifest, string rootFull, string directory)
+        {
+            string full = NormalizePath(directory);
+            if (String.Equals(full, rootFull, StringComparison.OrdinalIgnoreCase)) return;
+            string rootPrefix = rootFull + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InstallerException("内嵌资源路径异常。");
+            }
+            Directory.CreateDirectory(full);
+            string current = full;
+            while (current.Length > rootFull.Length && current.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                manifest.Directories.Add(current);
+                current = Path.GetDirectoryName(current);
+                if (String.IsNullOrEmpty(current)) break;
+            }
+        }
+
+        internal static void Verify(string destination, PayloadManifest manifest, bool elevated)
+        {
+            if (manifest == null) throw new InstallerException("内嵌资源清单缺失，已中止。");
+            string rootFull = NormalizePath(destination);
+            if (!Directory.Exists(rootFull)) throw new InstallerException("临时工作目录已不存在，已中止。");
+            if ((File.GetAttributes(rootFull) & FileAttributes.ReparsePoint) != 0) throw new InstallerException("临时工作目录是重解析点，已中止。");
+            WorkDirSecurity.VerifyRestrictedAcl(rootFull, true, true);
+            if (elevated) WorkDirSecurity.VerifyHighIntegrityLabel(rootFull, true);
+            int fileCount = 0;
+            VerifyDirectory(rootFull, rootFull, manifest, elevated, ref fileCount);
+            if (fileCount != manifest.Files.Count)
+            {
+                throw new InstallerException("临时工作目录中的文件与内嵌资源清单不符（应为 " + manifest.Files.Count + " 个，实际 " + fileCount + " 个），已中止。");
+            }
+        }
+
+        private static void VerifyDirectory(string current, string rootFull, PayloadManifest manifest, bool elevated, ref int fileCount)
+        {
+            string rootPrefix = rootFull + Path.DirectorySeparatorChar;
+            string[] entries = Directory.GetFileSystemEntries(current);
+            foreach (string entry in entries)
+            {
+                string full = NormalizePath(entry);
+                if (!full.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InstallerException("临时工作目录中出现越界路径，已中止。");
+                }
+                FileAttributes attributes = File.GetAttributes(full);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new InstallerException("临时工作目录中出现重解析点，已中止。");
+                }
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    if (!manifest.Directories.Contains(full))
+                    {
+                        throw new InstallerException("临时工作目录中出现意外目录（" + Path.GetFileName(full) + "），已中止。");
+                    }
+                    WorkDirSecurity.VerifyRestrictedAcl(full, true, false);
+                    if (elevated) WorkDirSecurity.VerifyHighIntegrityLabel(full, false);
+                    VerifyDirectory(full, rootFull, manifest, elevated, ref fileCount);
+                }
+                else
+                {
+                    byte[] expected;
+                    if (!manifest.Files.TryGetValue(full, out expected))
+                    {
+                        throw new InstallerException("临时工作目录中出现意外文件（" + Path.GetFileName(full) + "），已中止。");
+                    }
+                    WorkDirSecurity.VerifyRestrictedAcl(full, false, false);
+                    if (elevated) WorkDirSecurity.VerifyHighIntegrityLabel(full, false);
+                    byte[] actual = ComputeSha256(full);
+                    if (!BytesEqual(expected, actual))
+                    {
+                        throw new InstallerException("内嵌资源完整性校验失败（" + Path.GetFileName(full) + " 在解压后被改动），已中止。");
+                    }
+                    fileCount++;
+                }
+            }
+        }
+
+        internal static byte[] ComputeSha256(string path)
+        {
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (SHA256 sha = SHA256.Create())
+            {
+                return sha.ComputeHash(stream);
+            }
+        }
+
+        private static bool BytesEqual(byte[] expected, byte[] actual)
+        {
+            if (expected == null || actual == null || expected.Length != actual.Length) return false;
+            int difference = 0;
+            for (int i = 0; i < expected.Length; i++) difference |= expected[i] ^ actual[i];
+            return difference == 0;
+        }
+    }
+
     internal sealed class InstallerForm : Form
     {
         private const string SkinMarker = "QWEN_CODE_SKIN_START";
-        private const string PayloadResource = "payload.zip";
         private const string BannerResource = "banner.png";
         private const int ShellTimeoutMs = 180000;
 
@@ -861,14 +1356,15 @@ namespace QwenCodeSkinInstaller
             string successMessage = "";
             try
             {
-                workDir = Path.Combine(Path.GetTempPath(), "QwenCodeSkinSetup-" + Guid.NewGuid().ToString("N").Substring(0, 12));
-                Directory.CreateDirectory(workDir);
-                ExtractPayload(workDir);
+                bool elevated = WorkDirSecurity.IsProcessElevated();
+                workDir = WorkDirSecurity.CreateSecureDirectory(elevated);
+                PayloadManifest manifest = PayloadFiles.Extract(workDir);
                 Log("内置资源已就绪。");
                 if (install) SetProgressValue(8);
-                string wrapper = WriteWrapper(workDir, root, install);
+                string encodedCommand = EncodeLauncherScript(BuildLauncherScript(workDir, root, install, install && _restartWanted, install && _forceWanted));
                 Log(install ? "正在运行安装脚本，请稍候…" : "正在运行卸载脚本，请稍候…");
-                int exitCode = RunPowerShell(wrapper, install);
+                PayloadFiles.Verify(workDir, manifest, elevated);
+                int exitCode = RunPowerShell(encodedCommand, workDir, install);
                 if (exitCode != 0)
                 {
                     throw new InstallerException(install
@@ -922,7 +1418,7 @@ namespace QwenCodeSkinInstaller
             {
                 if (workDir != null)
                 {
-                    try { Directory.Delete(workDir, true); } catch { }
+                    WorkDirSecurity.CleanDirectory(workDir);
                 }
                 try
                 {
@@ -932,44 +1428,7 @@ namespace QwenCodeSkinInstaller
             }
         }
 
-        private static void ExtractPayload(string destination)
-        {
-            using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadResource))
-            {
-                if (resource == null) throw new InstallerException("安装器内嵌资源缺失（payload.zip）。");
-                using (MemoryStream memory = new MemoryStream())
-                {
-                    resource.CopyTo(memory);
-                    memory.Position = 0;
-                    using (ZipArchive archive = new ZipArchive(memory, ZipArchiveMode.Read))
-                    {
-                        string destinationFull = Path.GetFullPath(destination);
-                        foreach (ZipArchiveEntry entry in archive.Entries)
-                        {
-                            string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                            string target = Path.GetFullPath(Path.Combine(destination, relative));
-                            bool inside = target.StartsWith(destinationFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
-                                          String.Equals(target, destinationFull, StringComparison.OrdinalIgnoreCase);
-                            if (!inside) throw new InstallerException("内嵌资源路径异常。");
-                            if (String.IsNullOrEmpty(entry.Name))
-                            {
-                                Directory.CreateDirectory(target);
-                                continue;
-                            }
-                            string directory = Path.GetDirectoryName(target);
-                            if (!String.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-                            using (Stream input = entry.Open())
-                            using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
-                            {
-                                input.CopyTo(output);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        private string WriteWrapper(string workDir, string root, bool install)
+        internal static string BuildLauncherScript(string workDir, string root, bool install, bool restart, bool force)
         {
             StringBuilder script = new StringBuilder();
             script.AppendLine("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8");
@@ -980,31 +1439,34 @@ namespace QwenCodeSkinInstaller
             script.Append("' -AppRoot '");
             script.Append(EscapePs(root));
             script.Append("'");
-            if (install && _restartWanted) script.Append(" -Restart");
-            if (install && _forceWanted) script.Append(" -Force");
+            if (install && restart) script.Append(" -Restart");
+            if (install && force) script.Append(" -Force");
             script.AppendLine();
             script.AppendLine("    exit 0");
             script.AppendLine("} catch {");
             script.AppendLine("    [Console]::Error.WriteLine($_.Exception.Message)");
             script.AppendLine("    exit 1");
             script.AppendLine("}");
-            string wrapperPath = Path.Combine(workDir, "run-wrapper.ps1");
-            File.WriteAllText(wrapperPath, script.ToString(), new UTF8Encoding(true));
-            return wrapperPath;
+            return script.ToString();
         }
 
-        private static string EscapePs(string value)
+        internal static string EncodeLauncherScript(string script)
+        {
+            return Convert.ToBase64String(Encoding.Unicode.GetBytes(script ?? ""));
+        }
+
+        internal static string EscapePs(string value)
         {
             return (value ?? "").Replace("'", "''");
         }
 
-        private int RunPowerShell(string wrapperPath, bool install)
+        private int RunPowerShell(string encodedCommand, string workDir, bool install)
         {
             string powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
                 @"WindowsPowerShell\v1.0\powershell.exe");
             ProcessStartInfo info = new ProcessStartInfo();
             info.FileName = powershell;
-            info.Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + wrapperPath + "\"";
+            info.Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encodedCommand;
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
             info.WindowStyle = ProcessWindowStyle.Hidden;
@@ -1012,7 +1474,7 @@ namespace QwenCodeSkinInstaller
             info.RedirectStandardError = true;
             info.StandardOutputEncoding = Encoding.UTF8;
             info.StandardErrorEncoding = Encoding.UTF8;
-            info.WorkingDirectory = Path.GetDirectoryName(wrapperPath);
+            info.WorkingDirectory = workDir;
             using (Process process = new Process())
             {
                 process.StartInfo = info;

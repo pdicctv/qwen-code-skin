@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>UI fixture · slider fast path, wallpaper blur, light contrast</title>
+<link rel="stylesheet" href="/repo/qwen-skin.css">
+<style>html, body { margin: 0; min-height: 100%; } body { background: #fff; } #root { padding: 20px; }</style>
+</head>
+<body>
+  <div id="root">
+    <button id="host-btn" type="button">Host button</button>
+    <div data-welcome-header>
+      <div class="titleRow"><span class="prefix">Hi, </span><span class="title">Qwen</span></div>
+      <div class="subtitle">Welcome</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var keep = /[?&]keep=1/.test(location.search);
+      if (!keep) {
+        try { localStorage.clear(); } catch (e) {}
+        ['qwen-code-skin.theme', 'qwen-code-skin.enabled', 'qwen-code-skin.prefs', 'qwen-code-skin.intro-day'].forEach(function (k) {
+          document.cookie = k + '=; path=/; max-age=0';
+        });
+        try { localStorage.setItem('qwen-code-skin.prefs', JSON.stringify({ introEnabled: false })); } catch (e) {}
+      }
+      window.__QWEN_SKIN_VAULT__ = { origin: location.origin, token: '', deskLang: 'zh' };
+    })();
+  </script>
+  <script src="/repo/themes.js"></script>
+  <script src="/repo/qwen-skin-ambient.js"></script>
+  <script>
+    /* Observe how qwen-skin.js wires the ambient engine (read-only wrapper). */
+    (function () {
+      var engine = window.AmbientEngine;
+      window.__ambientFlags = [];
+      window.__ambientInitArgs = null;
+      if (!engine) return;
+      var origInit = engine.init;
+      engine.init = function (opts) {
+        window.__ambientInitArgs = { hasRoot: !!(opts && opts.root), hasUnder: !!(opts && opts.under), hasOver: !!(opts && opts.over) };
+        return origInit.call(engine, opts);
+      };
+      var origSetFlags = engine.setFlags;
+      engine.setFlags = function (f) {
+        window.__ambientFlags.push(Object.assign({}, f));
+        return origSetFlags.call(engine, f);
+      };
+    })();
+  </script>
+  <script src="/repo/qwen-skin.js"></script>
+</body>
+</html>

@@ -101,7 +101,7 @@
 
 补充说明：
 
-- 安装器是单文件离线程序（.NET Framework WinForms），内嵌安装脚本、皮肤代码和素材，不联网；再次运行可更新已有安装。当前 Release 对应 **v2.0.0**。
+- 安装器是单文件离线程序（.NET Framework WinForms），内嵌安装脚本、皮肤代码和素材，不联网；再次运行可更新已有安装。当前最新 Release 为 **v2.0.1**。
 - exe 目前未做代码签名，Windows 首次运行可能弹出 SmartScreen 提示；请确认文件来自本仓库 Release，并用 `SHA256SUMS.txt` 核对 SHA-256。校验命令：`Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`。
 - 如果 Qwen Code 正在运行而你没有勾选自动重启，安装器会先确认；「若 10 秒内未退出，自动强制结束旧进程」可能丢失未保存内容，默认关闭。
 - 安装器也提供「卸载（恢复原版）」；详见下方「卸载」一节。
@@ -162,7 +162,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 也可以只跑 `node validate.cjs`。它会检查 `themes.js` 里 7 套主题的 `wallpaperImage / introImage / mascotImage / mascotFull`
 是否都存在、是否还有没被引用的素材、是否有内容重复的素材，以及 PowerShell 脚本是否带 UTF-8 BOM。
 `build.ps1` 优先使用 Qwen Code Desktop 自带的 Node，找不到时回退到 PATH 里的 `node`。
-`build.ps1` 在安装前还会自动运行 `test-skinpack.cjs`（DIY 皮肤 ID 唯一性）、`test-roundtrip.ps1`（真实 UTF-8 写盘的 HTML 注入/卸载 SHA-256 往返）和 `test-vault-auth.cjs`（vault 鉴权、孤立端口/畸形请求/存储写盘保护等）；任何一步失败都不会继续安装。
+`build.ps1` 在安装前还会自动运行 `test-skinpack.cjs`（DIY 皮肤 ID、英文开场字段与 token 校验）、`test-roundtrip.ps1`（真实 UTF-8 写盘的 HTML 注入/卸载 SHA-256 往返）、`test-install-recovery.ps1`（隔离 fixture 的安装崩溃恢复、回滚与令牌一致性，9 个场景）、`test-vault-auth.cjs`（vault 鉴权、响应头、素材/存储上限与写盘保护等 196 条断言）和 `test-ui/run-ui-tests.cjs`（无头 Edge/Chrome 的 112 条 UI 回归；找不到浏览器时自动跳过）；任何一步失败都不会继续安装。
 
 ### 构建一键安装器
 
@@ -192,6 +192,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 - 界面语言在 `qwen-skin.js` 由 `syncLanguage(deskCode)` 统一裁决：桌面 `general.language`（用户 + 当前工作区合并后的值；安装快照 + vault `/boot` 实时值，`auto` 视为未指定）优先，`navigator.language` 兜底；`STR` 字典每键存 `[中文, 英文]` 二元组，`L()` / `LT()`（带占位符）取词，同时把 `<html>` 写成 `data-qs-lang="zh|en"`，CSS 中含中文 `content` 的规则各配一条 `[data-qs-lang="en"]` 覆盖。每次打开面板会重取 `/boot`；带回的语言与当前不同时热重建面板文案（`modalInner` + `bindPanelNodes`），不必重开页面。
 
 ## 更新日志
+
+### v2.0.1（2026-12-29）
+
+#### 安全与可靠性
+
+- **一键安装器**：启动脚本不再落盘，改为在内存生成后以 `-EncodedCommand` 传给 PowerShell；临时工作目录收紧 ACL（仅当前用户、SYSTEM、Administrators），以管理员身份运行时还会在解压前设置高完整性标签并在启动前复核；解压时记录全部 22 个内嵌文件的 SHA-256，启动前拒绝重解析点、意外文件/目录与清单不符，并重新校验逐文件哈希。非管理员运行时同用户进程权限相同，不构成提权边界（详见 `installer/README.md`）。
+- **vault 响应与素材**：所有响应带 `X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer` 与 CSP；桥接页每次响应使用随机 nonce（无 `unsafe-inline`），仅允许本机 loopback 页面嵌入；素材只接受 PNG / JPEG / WebP，并校验声明的 MIME 与文件魔数，SVG / GIF 被拒绝。
+- **vault 存储上限**：最多 64 套 DIY 皮肤、单套 34 MiB、仓库总量 128 MiB、单图 6 MiB；同时限制 token 数量、键名（仅小写 `--ty-*` / `--qw-*`）、值长度及文本字段长度。超限导入失败且磁盘与内存都不变；已有旧仓库仍可加载，删除可释放空间。
+- **错误脱敏**：导入 / 删除页面错误若含绝对路径、UNC、URL、`~` 或 `..`，改为通用提示；完整详情只写本地 `vault.log`。`/ping` 的锁定信息仍只含原因与错误码。
+- **安装脚本崩溃恢复**：提交前写原子 journal，记录安装前 `index.html` / `.gz`、旧素材与旧令牌的备份及阶段；进程被强杀或断电后，下次运行先恢复到安装前状态再继续。已提交完成的 journal 只清理不回滚，其他 AppRoot 的待恢复记录不会被误动；`install.ps1` 另新增 `-DataRoot` 与 `-SkipVaultStart`（测试/隔离用，默认行为不变）。
+- **输入加固**：导入端、vault 与前端统一拒绝大写 token 键；token 值禁止引号、反引号及原有 CSS 注入/外链字符（现有内置主题与宿主用法均不需要这些字符）。
+
+#### UI、DIY 与性能
+
+- **欢迎页稳定选择器**：9 处依赖宿主构建哈希 `13krd` 的 CSS 选择器改为 `data-welcome-header` 及其稳定结构，普通模式与 `data-brand-only` 均适配，宿主升级更换哈希后不再静默失效。
+- **DIY 英文开场与替换提示**：`skinPack.js` 保留可选的 `intro.kickerEn` / `titleEn` / `lineEn`（上限 80 / 60 / 160 字符，缺省或非字符串不写入、不自动翻译，英文界面沿用原有回退）；中英文制作提示词与自检片段同步更新；同一 ID 再导入时按 `replaced` 布尔值显示「已替换同名皮肤并启用」，不再显示首次导入文案。
+- **可访问性与拖放**：面板打开时 Tab / Shift+Tab 焦点在对话框内循环，关闭后只回到仍可见的触发元素（dock → ✿ → 看板娘 → body 回退）；浅色主题的导入/热键错误文字、关键控件边框、开场跳过按钮与 ✿ 启动器对比度提高；文件拖放只在面板打开且目标位于 DIY 投放区时拦截，其余透传给宿主。
+- **性能与清理**：滑杆拖动只更新自身读数与 CSS 变量，不再全量重写面板；壁纸仅在 `wpBlur > 0` 时附加 `blur()` 滤镜，无模糊时只保留 saturation；移除不会生成的 CSS 花瓣层、`buildPetals()` 与未使用的前景画布等死代码；ambient 引擎保留 `init/configure/burst/setFlags/pause` 公共 API、粒子与点击特效开关。
+
+#### 测试
+
+- `test-vault-auth.cjs`：79 → **196** 条断言（响应头与 CSP nonce、SVG/GIF/魔数、条数/字段/总量上限、旧仓库兼容与删除、错误脱敏等）。
+- `test-skinpack.cjs`：**69** 条断言（英文开场字段保留与上限、ZIP 往返、大写 token 键与引号/反引号拒绝等）。
+- 新增 `test-install-recovery.ps1`：隔离 fixture 下 **9 个场景、20 次** `install.ps1` 调用，覆盖全新/重复安装、素材与 index/gz 各阶段硬崩溃、完整与不完整回滚、令牌恢复一致性、其他 AppRoot 保护。
+- 新增 `test-ui/run-ui-tests.cjs` 与 5 个隔离 HTML 夹具：无头 Edge / Chrome 的 **112** 条断言（欢迎页选择器、焦点陷阱、滑杆快路径、拖放范围、英文开场/替换提示、浅色对比度关键值、粒子与壁纸滤镜）；找不到浏览器时自动跳过。
+- 以上测试均已接入 `build.ps1`；一次完整校验（`build.ps1 -NoZip`）当前在本机约 1 分钟，**0 失败**。
+
+完整说明见 [v2.0.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.1)。
 
 ### v2.0.0（2026-12-29）
 

@@ -101,7 +101,7 @@ Requirements: **Windows 10/11** with the official **Qwen Code Desktop 0.33.1** i
 
 Notes:
 
-- The installer is a single offline executable (.NET Framework WinForms) with the install scripts, skin code, and assets embedded; it needs no network. Run it again to update an existing installation. The current Release is **v2.0.0**.
+- The installer is a single offline executable (.NET Framework WinForms) with the install scripts, skin code, and assets embedded; it needs no network. Run it again to update an existing installation. The current latest Release is **v2.0.1**.
 - The exe is not code-signed yet, so Windows SmartScreen may warn on the first launch. Confirm the file came from this repository's Release and verify its SHA-256 against `SHA256SUMS.txt`. Check command: `Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`.
 - If Qwen Code is running and you have not enabled automatic restart, the installer asks for confirmation first. "Force-close old processes if they do not exit within 10 seconds" can lose unsaved work and is off by default.
 - The installer also provides "Uninstall (restore original look)"; see the "Uninstall" section below.
@@ -161,7 +161,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 
 You can also run just `node validate.cjs`. It checks that all seven themes' `wallpaperImage / introImage / mascotImage / mascotFull` in `themes.js` exist, that no assets are left unreferenced, that no assets have duplicate content, and that PowerShell scripts carry a UTF-8 BOM.
 `build.ps1` prefers Qwen Code Desktop's bundled Node and falls back to `node` on PATH.
-Before installing, `build.ps1` also runs `test-skinpack.cjs` (unique DIY skin IDs), `test-roundtrip.ps1` (a real UTF-8 disk HTML injection/uninstall SHA-256 round trip) and `test-vault-auth.cjs` (vault authentication, malformed requests, port conflicts and store-write safeguards); if any step fails, installation does not proceed.
+Before installing, `build.ps1` also runs `test-skinpack.cjs` (DIY skin IDs, English intro fields and token validation), `test-roundtrip.ps1` (a real UTF-8 disk HTML injection/uninstall SHA-256 round trip), `test-install-recovery.ps1` (isolated-fixture install crash recovery, rollback and token consistency, 9 scenarios), `test-vault-auth.cjs` (vault authentication, response headers, asset/storage limits and store-write safeguards, 196 assertions) and `test-ui/run-ui-tests.cjs` (112 headless Edge/Chrome UI checks; skipped automatically when no browser is found); if any step fails, installation does not proceed.
 
 ### Building the one-click installer
 
@@ -192,6 +192,34 @@ Then quit and reopen Qwen Code Desktop. Uninstall restores the official index.ht
 
 ## Changelog
 
+### v2.0.1 (2026-12-29)
+
+#### Security & reliability
+
+- **One-click installer**: the launcher script is no longer written to disk; it is generated in memory and passed to PowerShell via `-EncodedCommand`. The temp work directory gets a restricted DACL (current user, SYSTEM, Administrators only); when running elevated it also receives a High mandatory integrity label before extraction and is re-verified before launch. SHA-256 digests for all 22 embedded files are recorded during extraction; before launch, reparse points, unexpected files/directories and digest mismatches abort the run. A non-elevated same-user process already has equal rights, so that case is not a privilege boundary (see `installer/README.md`).
+- **Vault responses and assets**: every response now sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and CSP; the bridge page uses a fresh per-response nonce (no `unsafe-inline`) and may only be framed by loopback pages; assets are limited to PNG / JPEG / WebP with declared-MIME vs magic-byte validation; SVG / GIF are rejected.
+- **Vault storage limits**: at most 64 DIY skins, 34 MiB per skin, 128 MiB total store, 6 MiB per image; token count, key names (lowercase `--ty-*` / `--qw-*` only), value lengths and text fields are bounded. Imports over a limit fail without changing disk or memory; existing older stores still load, and deletion can free space.
+- **Error redaction**: import/delete errors are replaced with a generic message when they contain absolute/UNC/POSIX paths, URLs, `~` or `..`; full details stay in the local `vault.log`. `/ping` lock information still exposes only reasons and error codes.
+- **Install crash recovery**: an atomic journal written before commit records pre-install `index.html` / `.gz`, old assets and old-token backups with the phase; after a hard kill or power loss the next run restores the pre-install state before continuing. A completed journal is only cleaned up, never rolled back, and a pending journal for another AppRoot is left untouched. `install.ps1` also gains `-DataRoot` and `-SkipVaultStart` (for tests/isolation; defaults unchanged).
+- **Input hardening**: importer, vault and frontend consistently reject uppercase token keys; token values reject quotes, backticks and the existing CSS-injection/external-URL characters (none of the built-in themes or host usage need them).
+
+#### UI, DIY & performance
+
+- **Stable welcome selectors**: nine CSS selectors bound to the host build hash `13krd` now use `data-welcome-header` and stable child structure, working in both normal and `data-brand-only` modes so a host upgrade that changes the hash no longer silently loses the welcome styling.
+- **DIY English intro and replacement notice**: `skinPack.js` keeps optional `intro.kickerEn` / `titleEn` / `lineEn` (caps 80 / 60 / 160 chars; absent or non-string values are not stored or machine-translated, and the English UI keeps its existing fallbacks); the Chinese/English authoring prompts and validation snippets are updated. Re-importing an existing id now shows "Replaced existing skin and applied" based on the boolean `replaced` instead of the first-import message.
+- **Accessibility and drag-and-drop**: focus is trapped within the open dialog for Tab / Shift+Tab and restored only to a still-visible trigger on close (dock → ✿ → mascot → body fallback); light-theme contrast is improved for import/hotkey error text, key control borders, the intro skip button and the ✿ launcher. File drags are intercepted only when the panel is open and the target is inside the DIY drop zone; everything else passes through to the host.
+- **Performance and cleanup**: dragging a slider updates only its own readout and CSS variable instead of rewriting the whole panel; the wallpaper gets a `blur()` filter only while `wpBlur > 0` (saturation remains otherwise); dead CSS petals, `buildPetals()` and the unused foreground canvas are removed; the ambient engine keeps its public `init/configure/burst/setFlags/pause` API plus particle and click-effect switches.
+
+#### Tests
+
+- `test-vault-auth.cjs`: 79 → **196** assertions (response headers/CSP nonce, SVG/GIF/magic bytes, skin/field/store limits, legacy-store compatibility and deletion, error redaction, etc.).
+- `test-skinpack.cjs`: **69** assertions (English intro fields/caps, ZIP round trip, uppercase token keys and quote/backtick rejection, etc.).
+- New `test-install-recovery.ps1`: **9 scenarios, 20** `install.ps1` invocations in an isolated fixture, covering fresh/repeat installs, hard crashes around asset and index/gz swaps, full/incomplete rollback, token restoration consistency and another AppRoot's journal protection.
+- New `test-ui/run-ui-tests.cjs` and five isolated HTML fixtures: **112** headless Edge/Chrome assertions (stable welcome selectors, focus trap, slider fast path, drag-and-drop scope, English intro/replacement notice, key light-theme contrast values, particles and wallpaper filter); skipped automatically when no browser is found.
+- All of the above are wired into `build.ps1`; a full local `build.ps1 -NoZip` run currently takes about a minute with **0 failures**.
+
+Full details: [v2.0.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.1).
+
 ### v2.0.0 (2026-12-29)
 
 #### Security & reliability hardening
@@ -200,7 +228,7 @@ Then quit and reopen Qwen Code Desktop. Uninstall restores the official index.ht
 - **Install script**: refreshes a genuine unskinned `index.html` backup before writing; stages and validates assets plus `vault-config.js` before replacing `assets\qwen-skin`; `index.html` and `.gz` are written atomically and any failed step rolls back to the pre-install state (including an already-installed state).
 - **Frontend**: switching back to the default look now removes every inline `--ty-*` / `--qw-*` variable the skin applied, and re-enabling restores the current theme; cookie-loaded numbers, enums, booleans and hotkeys are all validated (clamped or reset to defaults); unknown theme ids in storage events no longer switch to the default theme; parallax variables now live on the skin layer and update only on change, and the ambient engine no longer spins when all effects are off or paused.
 - **DIY and tests**: fallback IDs for non-ASCII skin names now get a stable hash suffix, so Chinese names no longer overwrite each other; `test-roundtrip.ps1` now performs a real UTF-8 disk round trip with SHA-256 verification (and checks that no BOM is written); added the `test-skinpack.cjs` regression; `test-vault-auth.cjs` grew to 79 checks.
-- **Note**: single-key global shortcuts (which also fire while typing) remain the user-confirmed behaviour; other audit items (host hashed CSS selectors, some performance/cleanup items, vault CSP / storage count and length caps / SVG validation, installer same-user temp-directory hardening, etc.) are left for a follow-up release.
+- **Note**: other audit items (host hashed CSS selectors, some performance/cleanup items, vault CSP / storage count and length caps / SVG validation, installer same-user temp-directory hardening, etc.) are left for a follow-up release.
 
 #### New features & UI
 

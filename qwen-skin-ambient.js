@@ -3,10 +3,14 @@
    --------------------------------------------------------------------------
    进入主界面后让画面持续「活着」：
    · 背景层：主题物理微粒（星尘 / 珍珠 / 赛博光雨 / 樱瓣 / 金箔墨点 / 萤火）
-     受光标排斥 + 光标速度风场扰动
-   · 前景层：光标拖尾、发送/切换时的主题能量涟漪与爆发
-   · 2.5D：平滑鼠标视差 → CSS 变量 --px / --py（壁纸、氛围光、立绘分层位移）
-   · 微交互：[data-glow] 光影跟随 (--mx/--my)，[data-magnetic] 磁吸微抬
+     受光标排斥 + 光标速度风场扰动（qwen-skin.js 实际使用的效果）
+   · 可选前景层：光标拖尾、主题能量爆发、连线。仅在调用方传入 `over`
+     画布并通过 setFlags 开启 trail / bursts 时生效；qwen-skin.js 自己用
+     #qwen-skin-fx 绘制鼠标光轨与点击涟漪，因此这里不传 over 画布。
+   · 公开 API：init / configure / burst / setFlags / pause
+   旧插件里的 [data-glow] / [data-magnetic] 微交互与 --px/--py 视差变量
+   在当前集成里没有任何 CSS 消费方，已移除（视差由 qwen-skin.js 自己的
+   --qs-px / --qs-py 引擎负责）。
    ========================================================================== */
 (function () {
   'use strict';
@@ -79,14 +83,13 @@
     embers: { count: 56, blend: 'lighter' }
   };
 
-  let root, under, over, ug, og, W = 0, H = 0, dpr = 1;
+  let root, under, over = null, ug, og = null, W = 0, H = 0, dpr = 1;
   let left = 0, top = 0, underDirty = false, overDirty = false;
   let cfg = null, preset = null;
   let parts = [], trail = [], fx = [], rings = [], cyberPath = [];
   let raf = 0, paused = false, last = 0;
-  const flags = { particles: true, trail: true, parallax: true, bursts: true };
-  const ptr = { x: -9999, y: -9999, px: -9999, py: -9999, vx: 0, vy: 0, inside: false, nx: 0, ny: 0, sx: 0, sy: 0 };
-  let lastVars = { x: 0, y: 0 };
+  const flags = { particles: true, trail: true, bursts: true };
+  const ptr = { x: -9999, y: -9999, vx: 0, vy: 0, inside: false };
 
   function resize() {
     if (!root) return;
@@ -94,12 +97,12 @@
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     left = r.left; top = r.top;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    [under, over].forEach(c => {
+    (over ? [under, over] : [under]).forEach(c => {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
       c.style.width = W + 'px'; c.style.height = H + 'px';
     });
     ug.setTransform(dpr, 0, 0, dpr, 0, 0);
-    og.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (og) og.setTransform(dpr, 0, 0, dpr, 0, 0);
     underDirty = false; overDirty = false;
   }
 
@@ -152,46 +155,22 @@
   /* ---------------- interaction ---------------- */
   function onMove(e) {
     if (!root) return;
-    /* Nothing that depends on the pointer is enabled (particles off, trail
-     * off, parallax off, no [data-glow] target): skip the rect read and the
-     * rAF wake entirely.  On the skin page the optional effects are always
-     * off, so once particles are disabled pointer moves cost nothing. */
-    const gl = e.target && e.target.closest && e.target.closest('[data-glow]');
-    const pointerEffects = flags.parallax || flags.trail || !!(cfg && flags.particles && parts.length);
-    if (!pointerEffects && !gl) return;
+    /* Particles and the optional foreground trail are the only pointer
+     * consumers; when both are off a pointer move costs nothing. */
+    const pointerEffects = (flags.trail && og) || !!(cfg && flags.particles && parts.length);
+    if (!pointerEffects) return;
     /* left/top come from the cached rect kept in resize(); reading layout on
      * every pointermove is unnecessary for a full-window fixed root. */
     const x = e.clientX - left, y = e.clientY - top;
     const inside = x >= 0 && y >= 0 && x <= W && y <= H;
     ptr.inside = inside;
-    if (!inside) { ptr.nx = 0; ptr.ny = 0; wake(); return; }
+    if (!inside) { ptr.x = ptr.y = -9999; ptr.vx = ptr.vy = 0; return; }
     const dx = x - (ptr.x < -999 ? x : ptr.x), dy = y - (ptr.y < -999 ? y : ptr.y);
     ptr.vx = dx; ptr.vy = dy; ptr.x = x; ptr.y = y;
-    ptr.nx = (x / W) * 2 - 1; ptr.ny = (y / H) * 2 - 1;
-    if (flags.trail && cfg && !paused && !reduce()) emitTrail(x, y, Math.hypot(dx, dy));
-    // glow tracking
-    if (gl) {
-      const gr = gl.getBoundingClientRect();
-      gl.style.setProperty('--mx', (e.clientX - gr.left).toFixed(1) + 'px');
-      gl.style.setProperty('--my', (e.clientY - gr.top).toFixed(1) + 'px');
-    }
+    if (flags.trail && og && cfg && !paused && !reduce()) emitTrail(x, y, Math.hypot(dx, dy));
     wake();
   }
-  function onLeave() { ptr.inside = false; ptr.nx = 0; ptr.ny = 0; ptr.x = ptr.y = -9999; wake(); }
-
-  // magnetic elements
-  let magEl = null;
-  function onMagMove(e) {
-    const el = e.target && e.target.closest && e.target.closest('[data-magnetic]');
-    if (magEl && magEl !== el) { magEl.style.removeProperty('--mgx'); magEl.style.removeProperty('--mgy'); magEl = null; }
-    if (!el || reduce()) return;
-    magEl = el;
-    const r = el.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const k = Number(el.dataset.magnetic) || 0.28;
-    el.style.setProperty('--mgx', clamp(dx * k, -6, 6).toFixed(2) + 'px');
-    el.style.setProperty('--mgy', clamp(dy * k, -5, 5).toFixed(2) + 'px');
-  }
+  function onLeave() { ptr.inside = false; ptr.vx = ptr.vy = 0; ptr.x = ptr.y = -9999; wake(); }
 
   function emitTrail(x, y, dist) {
     const t = cfg.type;
@@ -216,7 +195,7 @@
 
   /** Theme energy burst at client coords (send button / mode switch / skin land). */
   function burst(clientX, clientY, opts = {}) {
-    if (!root || !cfg || !flags.bursts || reduce()) return;
+    if (!root || !og || !cfg || !flags.bursts || reduce()) return;
     const r = root.getBoundingClientRect();
     const x = clientX - r.left, y = clientY - r.top;
     const power = opts.power || 1;
@@ -233,14 +212,11 @@
 
   /* ---------------- loop ---------------- */
   /* Only schedule a frame when there is something to advance: live particles
-   * or trail/fx, parallax easing, or a pending one-frame cleanup of the
-   * parallax vars / canvases.  With every effect off, wake() is now a no-op. */
+   * or a foreground trail/fx/burst.  With every effect off, wake() is a no-op. */
   function hasWork() {
-    if (underDirty || overDirty) return true;
+    if (underDirty || (og && overDirty)) return true;
     if (cfg && flags.particles && parts.length && !reduce()) return true;
-    if (flags.parallax && !reduce()) return true;
-    if (lastVars.x !== 0 || lastVars.y !== 0) return true;
-    return !!(cfg && (trail.length || fx.length || rings.length || cyberPath.length));
+    return !!(og && cfg && (trail.length || fx.length || rings.length || cyberPath.length));
   }
   function wake() { if (!raf && root && !document.hidden && !paused && hasWork()) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
@@ -282,20 +258,6 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     let busy = false;
 
-    // parallax smoothing
-    if (flags.parallax && !reduce()) {
-      ptr.sx += (ptr.nx - ptr.sx) * Math.min(1, dt * 4.2);
-      ptr.sy += (ptr.ny - ptr.sy) * Math.min(1, dt * 4.2);
-      if (Math.abs(ptr.sx - lastVars.x) > 0.0015 || Math.abs(ptr.sy - lastVars.y) > 0.0015) {
-        root.style.setProperty('--px', ptr.sx.toFixed(4));
-        root.style.setProperty('--py', ptr.sy.toFixed(4));
-        lastVars = { x: ptr.sx, y: ptr.sy }; busy = true;
-      }
-      if (Math.abs(ptr.nx - ptr.sx) > 0.002 || Math.abs(ptr.ny - ptr.sy) > 0.002) busy = true;
-    } else if (lastVars.x !== 0 || lastVars.y !== 0) {
-      root.style.setProperty('--px', 0); root.style.setProperty('--py', 0); lastVars = { x: 0, y: 0 };
-    }
-
     // ---- under layer: ambient particles
     if (underDirty) { ug.clearRect(0, 0, W, H); underDirty = false; }
     if (cfg && flags.particles && !reduce() && parts.length) {
@@ -320,23 +282,22 @@
         if (p.y < -30) { Object.assign(p, spawn(false)); p.y = H + 20; }
         else if (p.y > H + 30) { Object.assign(p, spawn(false)); }
         if (p.x < -40) p.x = W + 30; else if (p.x > W * 1.35 + 40) p.x = -30;
-        const px = p.x + ptr.sx * -14 * p.depth, py = p.y + ptr.sy * -9 * p.depth;
         let a = p.a, s;
         if (t === 'stardust') { a *= 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(time * (1.2 + p.depth) + p.ph), 2); s = p.r * (p.kind ? 7 : 5); }
         else if (t === 'embers') { a *= 0.5 + 0.5 * Math.sin(time * 3 + p.ph) * Math.sin(time * 1.7 + p.ph * 2); s = p.r * 6; }
         else if (t === 'cyber' && p.kind === 0) {
           ug.globalAlpha = a; ug.fillStyle = p.col;
-          ug.fillRect(px, py - p.r, 1, p.r); continue;
+          ug.fillRect(p.x, p.y - p.r, 1, p.r); continue;
         } else s = p.r * (t === 'sakura' ? 2 : t === 'pearls' ? 2.6 : t === 'inkgold' ? 2.4 : 5);
-        const op = { x: px, y: py, kind: p.kind, rot: p.rot, col: p.col };
+        const op = { x: p.x, y: p.y, kind: p.kind, rot: p.rot, col: p.col };
         drawShape(ug, op, s, Math.max(0, a), t, false);
       }
       ug.globalAlpha = 1; ug.globalCompositeOperation = 'source-over';
     }
 
     // ---- over layer: trail, bursts, rings
-    if (overDirty) { og.clearRect(0, 0, W, H); overDirty = false; }
-    if (cfg && (trail.length || fx.length || rings.length || cyberPath.length)) {
+    if (og && overDirty) { og.clearRect(0, 0, W, H); overDirty = false; }
+    if (og && cfg && (trail.length || fx.length || rings.length || cyberPath.length)) {
       busy = true;
       overDirty = true;
       const t = cfg.type;
@@ -387,11 +348,11 @@
 
   window.AmbientEngine = {
     init({ root: r, under: u, over: o }) {
-      root = r; under = u; over = o;
-      ug = under.getContext('2d'); og = over.getContext('2d');
+      root = r; under = u; over = o || null;
+      ug = under.getContext('2d'); og = over ? over.getContext('2d') : null;
       resize();
       if (window.ResizeObserver) new ResizeObserver(() => { resize(); wake(); }).observe(root);
-      window.addEventListener('pointermove', e => { onMove(e); onMagMove(e); }, { passive: true });
+      window.addEventListener('pointermove', onMove, { passive: true });
       document.addEventListener('pointerleave', onLeave);
       root.addEventListener('pointerleave', onLeave);
       document.addEventListener('visibilitychange', wake);

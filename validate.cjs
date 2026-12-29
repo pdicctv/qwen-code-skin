@@ -26,12 +26,12 @@ function rel(p) { return path.relative(root, p).replace(/\\/g, '/'); }
 function sha(p) { return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'); }
 
 console.log('== syntax ==');
-const jsFiles = ['qwen-skin.js', 'themes.js', 'qwen-skin-ambient.js', 'skinPack.js', 'skin-vault.cjs', 'test-vault-auth.cjs'];
+const jsFiles = ['qwen-skin.js', 'themes.js', 'qwen-skin-ambient.js', 'skinPack.js', 'skin-vault.cjs', 'test-vault-auth.cjs', 'test-ui/run-ui-tests.cjs'];
 for (const f of jsFiles) {
   try { new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }); ok(f); }
   catch (e) { bad(f + ': ' + e.message); }
 }
-for (const f of ['install.ps1', 'uninstall.ps1', 'build.ps1', 'html-patch.ps1', 'test-roundtrip.ps1']) {
+for (const f of ['install.ps1', 'uninstall.ps1', 'build.ps1', 'html-patch.ps1', 'test-roundtrip.ps1', 'test-install-recovery.ps1']) {
   if (!fs.existsSync(path.join(root, f))) continue;
   const buf = fs.readFileSync(path.join(root, f));
   if (!(buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF)) bad(f + ': missing UTF-8 BOM (PowerShell 5.1)');

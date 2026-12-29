@@ -42,9 +42,15 @@ html.qwen-skinned #qwen-skin-layer { display: block; }
   scale: var(--qs-wp-min, 1.035);
   transition: opacity .45s ease, filter .45s ease;
   opacity: var(--qs-wp-opacity, 1);
-  filter: saturate(1.05) blur(var(--qs-wp-blur, 0px));
+  filter: saturate(1.05);
   animation: qs-wallpaper-breathe var(--qs-wp-breathe-dur, 30s) ease-in-out infinite;
   will-change: transform, scale;
+}
+/* Keep blur() out of the filter list while depth blur is 0 px so the
+ * wallpaper is not forced onto a blurred compositing path.  applyPrefs()
+ * toggles .qs-wp-blur from prefs.wpBlur. */
+html.qwen-skinned.qs-wp-blur #qwen-skin-layer .qs-wallpaper {
+  filter: saturate(1.05) blur(var(--qs-wp-blur, 0px));
 }
 @keyframes qs-wallpaper-breathe {
   0%, 100% { scale: var(--qs-wp-min, 1.035); }
@@ -67,7 +73,6 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-layer .qs-veil {
     linear-gradient(180deg, color-mix(in srgb, var(--ty-background-base) 30%, transparent) 0%, transparent 20%, transparent 70%, color-mix(in srgb, var(--ty-background-base) 70%, transparent) 100%);
 }
 
-html.qwen-skinned.qs-no-particles #qwen-skin-layer .qs-petal { display: none !important; animation: none !important; }
 html.qwen-skinned.qs-no-parallax #qwen-skin-layer .qs-wallpaper,
 html.qwen-skinned.qs-no-parallax #qwen-skin-layer .qs-aura { transform: none !important; animation: none !important; }
 html.qwen-skinned.qs-no-intro #qwen-skin-intro { display: none !important; }
@@ -99,35 +104,6 @@ html.qwen-skinned.qs-no-intro #qwen-skin-intro { display: none !important; }
   inset: 0;
   display: block;
   pointer-events: none;
-}
-
-/* fallback DOM petals (only used if the original engine is unavailable) */
-#qwen-skin-layer .qs-petals { position: absolute; inset: 0; overflow: hidden; }
-#qwen-skin-layer .qs-petal {
-  --x: 78vw; --drift: -62vw; --size: 12px; --dur: 18s; --delay: 0s;
-  --color: var(--ty-text-theme); --spin: 500deg; --opacity: .74;
-  position: absolute;
-  top: -12vh;
-  left: var(--x);
-  width: var(--size);
-  height: calc(var(--size) * .78);
-  border-radius: 64% 16% 58% 18%;
-  background:
-    radial-gradient(circle at 32% 30%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 36%),
-    var(--color);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color) 55%, transparent);
-  opacity: 0;
-  will-change: transform, opacity;
-  animation: qs-petal-fall var(--dur) linear var(--delay) infinite;
-  pointer-events: none;
-}
-#qwen-skin-layer .qs-petal.qs-dot { border-radius: 50%; height: var(--size); }
-@keyframes qs-petal-fall {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-  8%   { opacity: var(--opacity); }
-  50%  { opacity: var(--opacity); }
-  90%  { opacity: calc(var(--opacity) * .7); }
-  100% { transform: translate3d(var(--drift), 124vh, 0) rotate(var(--spin)); opacity: 0; }
 }
 
 /* ---------- remap Qwen Code design tokens onto the skin palette -------- */
@@ -215,7 +191,12 @@ html.qwen-skinned [data-web-shell-portal-root] {
   --error-border: color-mix(in srgb, var(--qs-error, #ff9daa) 28%, transparent) !important;
 }
 html.qwen-skinned[data-qs-ground="dark"] { --qs-success:#7cd6a5; --qs-warning:#f0ce7a; --qs-error:#ff9daa; }
-html.qwen-skinned[data-qs-ground="light"] { --qs-success:#1f7a3a; --qs-warning:#8a5a00; --qs-error:#c0362c; }
+html.qwen-skinned[data-qs-ground="light"] {
+  --qs-success:#1f7a3a; --qs-warning:#8a5a00; --qs-error:#c0362c;
+  /* Faint 14%-alpha theme lines nearly vanish on porcelain/paper panels;
+   * light-ground controls use this >=3:1 border instead. */
+  --qs-line-control: color-mix(in srgb, var(--ty-text-theme, #4d4ed8) 72%, var(--ty-background-card, #ffffff));
+}
 
 /* some shadcn tokens are attached directly on the web-shell root element */
 html.qwen-skinned [data-web-shell-root][data-web-shell-shadcn],
@@ -333,11 +314,18 @@ html.qwen-skinned [class*="_hamburgerButton_"]:hover {
 }
 
 /* ---------- welcome / empty-state hero --------------------------------- */
-html.qwen-skinned [class*="_header_13krd_1"] {
+/* Qwen Code Desktop 0.33.1 renders the welcome header with stable data
+ * attributes: <div data-welcome-header [data-brand-only]>
+ *   <div class=titleRow>[optional prefix span]<span class=title>…</span></div>
+ *   [<div class=subtitle>…</div>]
+ * </div>.  Use that structure instead of the old CSS-module hash classes so
+ * host rebuilds do not silently break the hero.  brandOnly mode has only the
+ * title span, which is still the last span in the first child row. */
+html.qwen-skinned [data-welcome-header] {
   gap: 12px !important;
   padding-top: 22px !important;
 }
-html.qwen-skinned [class*="_header_13krd_1"]::before {
+html.qwen-skinned [data-welcome-header]::before {
   content: var(--qs-kicker-text, "");
   display: inline-block;
   padding: 5px 15px 4px;
@@ -354,7 +342,7 @@ html.qwen-skinned [class*="_header_13krd_1"]::before {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-html.qwen-skinned [class*="_header_13krd_1"]::after {
+html.qwen-skinned [data-welcome-header]::after {
   content: var(--qs-tagline-text, "");
   max-width: min(34em, 78vw);
   color: var(--ty-text-secondary);
@@ -364,21 +352,21 @@ html.qwen-skinned [class*="_header_13krd_1"]::after {
   text-align: center;
   text-shadow: 0 2px 12px color-mix(in srgb, var(--ty-background-base) 90%, transparent);
 }
-html.qwen-skinned [class*="_titleRow_13krd_35"] {
+html.qwen-skinned [data-welcome-header] > div:first-child {
   font-size: 40px !important;
   line-height: 50px !important;
   letter-spacing: .035em !important;
   font-family: "Palatino Linotype", Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif !important;
 }
-html.qwen-skinned [class*="_title_13krd_35"] {
+html.qwen-skinned [data-welcome-header] > div:first-child > span:last-child {
   background: linear-gradient(100deg, var(--ty-text-primary) 0%, var(--ty-text-theme) 36%, var(--ty-text-link) 78%, var(--ty-text-primary) 100%) !important;
   -webkit-background-clip: text !important;
   background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
   filter: drop-shadow(0 3px 22px color-mix(in srgb, var(--ty-color-primary) 42%, transparent));
 }
-html.qwen-skinned [class*="_title_13krd_35"]::after { content: " · 千问大小姐"; font-size: .46em; letter-spacing: .08em; vertical-align: middle; opacity: .88; }
-html.qwen-skinned[data-qs-lang="en"] [class*="_title_13krd_35"]::after { content: " · Lady Qwen"; }
+html.qwen-skinned [data-welcome-header] > div:first-child > span:last-child::after { content: " · 千问大小姐"; font-size: .46em; letter-spacing: .08em; vertical-align: middle; opacity: .88; }
+html.qwen-skinned[data-qs-lang="en"] [data-welcome-header] > div:first-child > span:last-child::after { content: " · Lady Qwen"; }
 
 /* subtle readability pool behind the centred welcome + composer */
 html.qwen-skinned [class*="_appChatEmpty_"] [class*="_chatPane_"] {
@@ -520,7 +508,7 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 #qwen-skin-modal .qs-lede { margin: 7px 0 0; max-width: 62ch; color: var(--ty-text-secondary, #dcc6d4); font-size: 12.5px; line-height: 1.7; }
 #qwen-skin-modal .qs-close {
   position: absolute; top: 16px; right: 18px; width: 34px; height: 34px;
-  border: 1px solid var(--ty-line-capsule, rgba(185,180,255,.2)); border-radius: 50%;
+  border: 1px solid var(--qs-line-control, var(--ty-line-capsule, rgba(185,180,255,.2))); border-radius: 50%;
   background: color-mix(in srgb, var(--ty-background-capsule, #2c1e3b) 70%, transparent);
   color: var(--ty-text-secondary, #dcc6d4); font: 400 22px/1 system-ui; cursor: pointer;
 }
@@ -533,7 +521,7 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 #qwen-skin-modal .qs-theme-card {
   appearance: none; position: relative; display: flex; flex-direction: column;
   padding: 0; overflow: hidden; text-align: left; cursor: pointer;
-  border: 1px solid var(--ty-line-border, rgba(245,143,171,.24)); border-radius: 16px;
+  border: 1px solid var(--qs-line-control, var(--ty-line-border, rgba(245,143,171,.24))); border-radius: 16px;
   background: color-mix(in srgb, var(--ty-background-menu, #1d1327) 85%, transparent);
   color: var(--ty-text-primary, #fbf0f4);
   font: inherit; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
@@ -573,7 +561,7 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 #qwen-skin-modal .qs-actions { display: flex; gap: 8px; }
 #qwen-skin-modal .qs-btn {
   appearance: none; cursor: pointer; border-radius: 999px; padding: 7px 15px; font: 600 12px/1.4 "Microsoft YaHei UI", "Segoe UI", sans-serif; letter-spacing: .04em;
-  border: 1px solid var(--ty-line-heavier, rgba(245,143,171,.46)); background: transparent; color: var(--ty-text-secondary, #dcc6d4);
+  border: 1px solid var(--qs-line-control, var(--ty-line-heavier, rgba(245,143,171,.46))); background: transparent; color: var(--ty-text-secondary, #dcc6d4);
 }
 #qwen-skin-modal .qs-btn:hover { color: var(--ty-text-primary, #fbf0f4); border-color: var(--ty-text-theme, #ffa7bf); background: color-mix(in srgb, var(--ty-color-primary, #f58fab) 16%, transparent); }
 #qwen-skin-modal .qs-btn.qs-btn-primary { background: linear-gradient(135deg, var(--ty-color-primary, #f58fab), var(--ty-text-link, #b9b4ff)); border-color: transparent; color: var(--ty-text-on-inverse, #1a0f22); }
@@ -614,7 +602,7 @@ html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { con
 #qwen-skin-modal .qs-toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
 #qwen-skin-modal .qs-toggle {
   display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 10px;
-  border: 1px solid var(--ty-line-capsule, rgba(185,180,255,.2));
+  border: 1px solid var(--qs-line-control, var(--ty-line-capsule, rgba(185,180,255,.2)));
   background: color-mix(in srgb, var(--ty-background-capsule, #2c1e3b) 46%, transparent);
   color: var(--ty-text-secondary, #dcc6d4); font-size: 11.5px; line-height: 1.5; cursor: pointer;
 }
@@ -635,7 +623,7 @@ html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { con
 #qwen-skin-modal .qs-seg button {
   appearance: none; cursor: pointer; padding: 4px 11px; font: 500 11px/1.5 "Microsoft YaHei UI", "Segoe UI", sans-serif;
   color: var(--ty-text-secondary, #dcc6d4); background: transparent;
-  border: 1px solid var(--ty-line-capsule, rgba(185,180,255,.2)); border-right-width: 0;
+  border: 1px solid var(--qs-line-control, var(--ty-line-capsule, rgba(185,180,255,.2))); border-right-width: 0;
 }
 #qwen-skin-modal .qs-seg button:first-child { border-radius: 7px 0 0 7px; }
 #qwen-skin-modal .qs-seg button:last-child { border-radius: 0 7px 7px 0; border-right-width: 1px; }
@@ -654,7 +642,7 @@ html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { con
 }
 #qwen-skin-modal .qs-hotkey-key {
   appearance: none; cursor: pointer; padding: 3px 10px; border-radius: 8px;
-  border: 1px solid var(--ty-line-capsule, rgba(185,180,255,.2));
+  border: 1px solid var(--qs-line-control, var(--ty-line-capsule, rgba(185,180,255,.2)));
   background: color-mix(in srgb, var(--ty-background-capsule, #2c1e3b) 55%, transparent);
   color: var(--ty-text-theme, #ffa7bf); font: 600 11px/1.55 ui-monospace, Menlo, Consolas, monospace;
   white-space: nowrap; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
@@ -669,6 +657,7 @@ html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { con
 #qwen-skin-modal .qs-hotkey-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 9px; }
 #qwen-skin-modal .qs-hotkey-status { flex: 1 1 220px; min-height: 16px; color: var(--ty-text-caption, #ab92a6); font-size: 10.5px; line-height: 1.5; }
 #qwen-skin-modal .qs-hotkey-status.qs-error { color: #ffb3b3; }
+html.qwen-skinned[data-qs-ground="light"] #qwen-skin-modal .qs-hotkey-status.qs-error { color: var(--qs-error, #c0362c); }
 #qwen-skin-modal .qs-toggle-tip { display: block; margin-top: 3px; color: var(--ty-text-caption, #ab92a6); font-size: 10px; line-height: 1.45; font-weight: 400; }
 #qwen-skin-modal .qs-toggle-tip[hidden] { display: none !important; }
 
@@ -778,6 +767,15 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
   margin: 0; color: var(--ty-text-caption, #ab92a6); text-align: center;
   font-size: 11px; letter-spacing: .08em; white-space: nowrap; opacity: .72;
 }
+/* On light grounds the darkened wallpaper behind the skip hint is mid-tone
+ * and 72%-opacity caption text is hard to read, so give the hint its own
+ * porcelain pill with full-opacity primary text. */
+html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-skip {
+  opacity: 1; color: var(--ty-text-primary, #1b1f2a);
+  padding: 3px 12px 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ty-background-base, #f5f4ef) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ty-text-theme, #2e478c) 50%, transparent);
+}
 #qwen-skin-intro.qs-intro-in .qs-intro-kicker { animation: qs-intro-rise .75s ease-out .28s both; }
 #qwen-skin-intro.qs-intro-in .qs-intro-title { animation: qs-intro-rise .95s cubic-bezier(.2,.8,.2,1) .55s both; }
 #qwen-skin-intro.qs-intro-in .qs-intro-subtitle { animation: qs-intro-rise .8s ease-out 1.1s both; }
@@ -869,8 +867,8 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
   #qwen-skin-modal .qs-theme-thumb { height: 82px; }
   #qwen-skin-modal .qs-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #qwen-skin-modal .qs-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html.qwen-skinned [class*="_header_13krd_1"]::before { white-space: normal; max-width: 80vw; }
-  html.qwen-skinned [class*="_titleRow_13krd_35"] { font-size: 30px !important; line-height: 38px !important; }
+  html.qwen-skinned [data-welcome-header]::before { white-space: normal; max-width: 80vw; }
+  html.qwen-skinned [data-welcome-header] > div:first-child { font-size: 30px !important; line-height: 38px !important; }
   #qwen-skin-intro .qs-intro-copy { left: 28px; top: auto; bottom: 48px; transform: none; width: 80vw; }
   #qwen-skin-intro .qs-intro-art-wrap { width: 78vw; right: -10vw; opacity: .68; }
   #qwen-skin-intro .qs-intro-skip { display: none; }
@@ -886,7 +884,6 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #qwen-skin-layer .qs-petal { animation: none !important; display: none; }
   #qwen-skin-modal .qs-theme-card, #qwen-skin-dock { transition: none; }
   #qwen-skin-mascot .qs-mascot-btn { animation: none !important; }
   #qwen-skin-intro .qs-intro-bg, #qwen-skin-intro .qs-intro-art { opacity: 1 !important; transform: none !important; }
@@ -903,7 +900,7 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
 #qwen-skin-modal .qs-diy {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   margin: 11px 0 3px; padding: 8px 11px;
-  border: 1px dashed var(--ty-line-capsule, rgba(245, 143, 171, .35));
+  border: 1px dashed var(--qs-line-control, var(--ty-line-capsule, rgba(245, 143, 171, .35)));
   border-radius: 10px;
   background: color-mix(in srgb, var(--ty-background-card, #261a34) 54%, transparent);
 }
@@ -918,6 +915,7 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-vignette { 
   font-size: 10.5px; color: var(--ty-text-caption, #ab92a6);
 }
 #qwen-skin-modal #qs-import-status.qs-import-error { color: #ff9b9b; }
+html.qwen-skinned[data-qs-ground="light"] #qwen-skin-modal #qs-import-status.qs-import-error { color: var(--qs-error, #c0362c); }
 @media (max-width: 760px) {
   #qwen-skin-modal .qs-diy { align-items: flex-start; flex-direction: column; }
   #qwen-skin-modal .qs-diy-actions { width: 100%; justify-content: space-between; }
@@ -1015,6 +1013,7 @@ html.qs-hide-dock #qwen-skin-dock { display: none !important; }
   background: color-mix(in srgb, var(--ty-background-hover, #3a2a4a) 70%, transparent);
   border-color: var(--ty-line-capsule, rgba(185,180,255,.22));
 }
+html.qwen-skinned[data-qs-ground="light"] #qwen-skin-quick { opacity: 1; color: var(--ty-text-secondary, #4a5268); }
 #qwen-skin-quick:focus-visible { outline: 2px solid var(--ty-text-theme, #ffa7bf); outline-offset: 1px; }
 #qwen-skin-quick .qs-quick-mark { color: var(--ty-text-theme, #ffa7bf); font-size: 16px; line-height: 1; }
 html.qs-hide-dock #qwen-skin-quick { display: flex; }
@@ -1038,7 +1037,7 @@ html.qs-hide-blossom #qwen-skin-quick { display: none !important; }
   color: var(--ty-text-on-inverse, #1a0f22);
 }
 #qwen-skin-modal .qs-btn-diy.qs-btn-solid:hover { filter: brightness(1.08); color: var(--ty-text-on-inverse, #1a0f22); }
-#qwen-skin-modal .qs-btn-diy.qs-btn-ghost { color: var(--ty-text-secondary, #dcc6d4); border-color: var(--ty-line-heavier, rgba(245,143,171,.46)); }
+#qwen-skin-modal .qs-btn-diy.qs-btn-ghost { color: var(--ty-text-secondary, #dcc6d4); border-color: var(--qs-line-control, var(--ty-line-heavier, rgba(245,143,171,.46))); }
 #qwen-skin-modal .qs-diy-help {
   margin: 0; color: var(--ty-text-secondary, #dcc6d4); font-size: 11px; line-height: 1.7; letter-spacing: .01em;
 }
@@ -1058,7 +1057,7 @@ html.qs-hide-blossom #qwen-skin-quick { display: none !important; }
 #qwen-skin-modal #qs-diy-paste-text {
   box-sizing: border-box; width: 100%; min-height: 94px; resize: vertical;
   padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ty-background-input, #22162e) 82%, transparent);
-  border: 1px solid var(--ty-line-capsule, rgba(245,143,171,.35)); color: var(--ty-text-primary, #fbf0f4);
+  border: 1px solid var(--qs-line-control, var(--ty-line-capsule, rgba(245,143,171,.35))); color: var(--ty-text-primary, #fbf0f4);
   font: 11px/1.6 ui-monospace, Menlo, Consolas, monospace; outline: none;
 }
 #qwen-skin-modal #qs-diy-paste-text:focus { border-color: var(--ty-text-theme, #ffa7bf); }

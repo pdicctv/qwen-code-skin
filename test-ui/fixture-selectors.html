@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>UI fixture · stable welcome selectors</title>
+<link rel="stylesheet" href="/repo/qwen-skin.css">
+<style>html, body { margin: 0; min-height: 100%; } body { background: #fff; }</style>
+</head>
+<body>
+  <!-- Mirrors Qwen Code Desktop host DOM: welcome header with optional prefix
+       span + title span + subtitle, and brandOnly mode with only the title. -->
+  <div id="welcome-normal" data-welcome-header>
+    <div class="titleRow"><span class="prefix">早上好，</span><span class="title">千问</span></div>
+    <div class="subtitle">今天想聊点什么？</div>
+  </div>
+  <div id="welcome-brand" data-welcome-header data-brand-only>
+    <div class="titleRow"><span class="title">Qwen</span></div>
+  </div>
+  <!-- Decoy with the old CSS-module hash class names.  The skin must no
+       longer style it after the selector migration. -->
+  <div id="decoy" class="_header_13krd_1">
+    <div class="titleRow _titleRow_13krd_35"><span class="_title_13krd_35">OLD-HASH</span></div>
+  </div>
+  <script>
+    document.documentElement.classList.add('qs-installed', 'qwen-skinned');
+    document.documentElement.setAttribute('data-qs-lang', 'zh');
+    document.documentElement.setAttribute('data-qs-ground', 'dark');
+    /* Minimal palette so token-dependent declarations (gradient title text,
+       pill backgrounds) resolve exactly as they do with a real theme. */
+    var tokens = {
+      '--ty-text-primary': '#f7f1ff', '--ty-text-secondary': '#d5cae8', '--ty-text-theme': '#ffa7bf',
+      '--ty-text-link': '#b9b4ff', '--ty-color-primary': '#f58fab', '--ty-background-base': '#1a1222',
+      '--ty-background-capsule': '#2c1e3b', '--ty-background-card': '#261a34'
+    };
+    Object.keys(tokens).forEach(function (k) { document.documentElement.style.setProperty(k, tokens[k]); });
+    document.documentElement.style.setProperty('--qs-kicker-text', JSON.stringify('KICKER TEXT'));
+    document.documentElement.style.setProperty('--qs-tagline-text', JSON.stringify('TAGLINE TEXT'));
+  </script>
+</body>
+</html>

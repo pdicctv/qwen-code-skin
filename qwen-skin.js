@@ -117,6 +117,7 @@
     mDeleteTimeout: ['删除超时：本地皮肤仓库没有响应', 'Delete timed out: the local skin vault did not respond.'],
     mDeleting: ['正在删除自定义皮肤…', 'Deleting the custom skin…'],
     mImported: ['已导入并启用：{name}', 'Imported & applied: {name}'],
+    mReplaced: ['已替换同名皮肤并启用：{name}', 'Replaced existing skin and applied: {name}'],
     mImportOk: ['导入成功', 'Import successful.'],
     mDeleted: ['已删除自定义皮肤：{name}', 'Custom skin deleted: {name}'],
     mDeletedPlain: ['已删除自定义皮肤', 'Custom skin deleted.'],
@@ -522,43 +523,6 @@
     });
   }
 
-  /* deterministic per-theme RNG so the decorative particles don't jump on reload */
-  function rngFor(text) {
-    var seed = 2166136261;
-    for (var i = 0; i < text.length; i++) { seed ^= text.charCodeAt(i); seed = Math.imul(seed, 16777619); }
-    return function () {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-  }
-
-  function buildPetals(theme) {
-    if (!ui.layer) return;
-    var host = ui.layer.querySelector('.qs-petals');
-    if (!host) return;
-    host.textContent = '';
-    var p = theme.particle || {};
-    var colors = (p.colors && p.colors.length) ? p.colors : [theme.accent || '#ffffff'];
-    var count = Math.max(8, Math.min(p.count || 24, 36));
-    var kind = String(p.type || 'stardust');
-    var isPetal = kind === 'sakura' || kind === 'inkgold';
-    var rnd = rngFor(theme.id || 'qwen');
-    for (var i = 0; i < count; i++) {
-      var el = document.createElement('span');
-      el.className = 'qs-petal' + (isPetal ? '' : ' qs-dot');
-      /* one wind for all petals: enter from the upper-right, leave lower-left */
-      el.style.setProperty('--x', (58 + rnd() * 42).toFixed(2) + 'vw');
-      el.style.setProperty('--drift', (-(48 + rnd() * 38)).toFixed(2) + 'vw');
-      el.style.setProperty('--size', (isPetal ? 7 + rnd() * 9 : 3 + rnd() * 5).toFixed(1) + 'px');
-      el.style.setProperty('--dur', (15 + rnd() * 18).toFixed(1) + 's');
-      el.style.setProperty('--delay', (-rnd() * 30).toFixed(1) + 's');
-      el.style.setProperty('--color', colors[i % colors.length]);
-      el.style.setProperty('--spin', ((rnd() * 720) - 360).toFixed(0) + 'deg');
-      el.style.setProperty('--opacity', (0.38 + rnd() * 0.42).toFixed(2));
-      host.appendChild(el);
-    }
-  }
-
   /* ---------------- mouse-tracking + living motion -----------------------
    * Pointer parallax is applied through --qs-px / --qs-py (CSS consumes it
    * on the wallpaper and aura).  A second, above-UI canvas paints the
@@ -883,17 +847,18 @@
     if (ambientReady || !window.AmbientEngine || !ui.layer) return;
     var under = ui.layer.querySelector('.qs-ambient');
     if (!under) return;
-    var over = document.createElement('canvas');
-    over.width = 1;
-    over.height = 1;
-    window.AmbientEngine.init({ root: ui.layer, under: under, over: over });
+    /* The engine's optional foreground layer (trail/bursts) is unused here:
+     * qwen-skin.js draws its own cursor/click effects on #qwen-skin-fx, so
+     * don't allocate a detached full-window "over" canvas.  The engine keeps
+     * accepting `over` + burst() for API compatibility. */
+    window.AmbientEngine.init({ root: ui.layer, under: under });
     ambientReady = true;
   }
 
   function syncAmbient(reconfigure) {
     if (!ambientReady || !window.AmbientEngine) return;
     var on = state.enabled && prefs.particlesEnabled;
-    window.AmbientEngine.setFlags({ particles: on, trail: false, bursts: false, parallax: false });
+    window.AmbientEngine.setFlags({ particles: on, trail: false, bursts: false });
     if (reconfigure) {
       window.AmbientEngine.configure(ambientThemeConfig());
       if (!on) window.AmbientEngine.setFlags({ particles: false });
@@ -911,26 +876,46 @@
     if (ui.hideHint) ui.hideHint.hidden = !hidden;
   }
 
+  /* Each style pref owns a fixed set of inline CSS variables / classes.
+   * applyPrefs() runs all of them; the range-slider fast path in onPrefInput
+   * runs just the one that changed. */
+  var PREF_STYLE_APPLIERS = {
+    wpOpacity: function () { root.style.setProperty('--qs-wp-opacity', String(prefs.wpOpacity / 100)); },
+    wpBlur: function () {
+      root.style.setProperty('--qs-wp-blur', prefs.wpBlur + 'px');
+      /* H: keep blur() out of the wallpaper filter at 0 px. */
+      root.classList.toggle('qs-wp-blur', Number(prefs.wpBlur) > 0);
+    },
+    wpBreathe: function () {
+      root.style.setProperty('--qs-wp-min', '1.035');
+      root.style.setProperty('--qs-wp-max', (1.035 + prefs.wpBreathe / 100).toFixed(3));
+    },
+    wpBreatheSpeed: function () { root.style.setProperty('--qs-wp-breathe-dur', (30 / prefs.wpBreatheSpeed).toFixed(2) + 's'); },
+    wpPosX: function () { root.style.setProperty('--qs-wp-x', prefs.wpPosX + '%'); },
+    scrimOpacity: function () { root.style.setProperty('--qs-scrim-opacity', String(prefs.scrimOpacity / 100)); },
+    surfaceOpacity: function () {
+      var s = prefs.surfaceOpacity;
+      root.style.setProperty('--qs-surf-side-1', Math.round(Math.min(100, s * 1.1)) + '%');
+      root.style.setProperty('--qs-surf-side-2', Math.round(s * 0.75) + '%');
+      root.style.setProperty('--qs-surf-side-3', Math.round(s * 0.45) + '%');
+      root.style.setProperty('--qs-surf-input-1', Math.round(Math.min(100, s * 1.025)) + '%');
+      root.style.setProperty('--qs-surf-input-2', Math.round(s * 0.875) + '%');
+    },
+    bubbleOpacity: function () { root.style.setProperty('--qs-message-opacity', prefs.bubbleOpacity + '%'); },
+    mascotOpacity: function () { root.style.setProperty('--qs-mascot-opacity', String(prefs.mascotOpacity / 100)); },
+    mascotScale: function () { root.style.setProperty('--qs-mascot-scale', String(prefs.mascotScale / 100)); }
+  };
+  function applyStylePref(key) {
+    var fn = PREF_STYLE_APPLIERS[key];
+    if (!fn) return false;
+    fn();
+    return true;
+  }
+
   function applyPrefs() {
-    root.style.setProperty('--qs-wp-opacity', String(prefs.wpOpacity / 100));
-    root.style.setProperty('--qs-wp-blur', prefs.wpBlur + 'px');
-    root.style.setProperty('--qs-wp-min', '1.035');
-    root.style.setProperty('--qs-wp-max', (1.035 + prefs.wpBreathe / 100).toFixed(3));
-    root.style.setProperty('--qs-wp-breathe-dur', (30 / prefs.wpBreatheSpeed).toFixed(2) + 's');
-    root.style.setProperty('--qs-wp-x', prefs.wpPosX + '%');
-    root.style.setProperty('--qs-scrim-opacity', String(prefs.scrimOpacity / 100));
-    root.style.setProperty('--qs-mascot-opacity', String(prefs.mascotOpacity / 100));
-    root.style.setProperty('--qs-mascot-scale', String(prefs.mascotScale / 100));
-    var s = prefs.surfaceOpacity;
-    root.style.setProperty('--qs-surf-side-1', Math.round(Math.min(100, s * 1.1)) + '%');
-    root.style.setProperty('--qs-surf-side-2', Math.round(s * 0.75) + '%');
-    root.style.setProperty('--qs-surf-side-3', Math.round(s * 0.45) + '%');
-    root.style.setProperty('--qs-surf-input-1', Math.round(Math.min(100, s * 1.025)) + '%');
-    root.style.setProperty('--qs-surf-input-2', Math.round(s * 0.875) + '%');
-    root.style.setProperty('--qs-message-opacity', prefs.bubbleOpacity + '%');
+    Object.keys(PREF_STYLE_APPLIERS).forEach(applyStylePref);
     root.setAttribute('data-qs-radius', prefs.radiusStyle);
     root.setAttribute('data-qs-mascot', prefs.mascotMode);
-    root.classList.toggle('qs-no-particles', !prefs.particlesEnabled);
     root.classList.toggle('qs-no-click', !prefs.clickEffects);
     root.classList.toggle('qs-no-parallax', !prefs.parallaxEnabled);
     root.classList.toggle('qs-no-intro', !prefs.introEnabled);
@@ -944,6 +929,16 @@
       if (state.enabled) motionWake();
     }
     syncAmbient(false);
+  }
+
+  function syncSliderReadout(key) {
+    if (!ui.modal) return;
+    for (var i = 0; i < PREF_SLIDERS.length; i++) {
+      if (PREF_SLIDERS[i][0] !== key) continue;
+      var out = ui.modal.querySelector('[data-readout="' + key + '"]');
+      if (out) out.textContent = prefs[key] + PREF_SLIDERS[i][5];
+      return;
+    }
   }
 
   function syncPrefsUI() {
@@ -1042,9 +1037,23 @@
     var el = e.target;
     var key = el && el.getAttribute ? el.getAttribute('data-pref') : null;
     if (!key || !(key in DEFAULT_PREFS)) return;
-    if (el.type === 'checkbox') setPref(key, el.checked);
-    else if (typeof DEFAULT_PREFS[key] === 'number') setPref(key, Number(el.value));
-    else setPref(key, el.value);
+    if (el.type === 'checkbox') { setPref(key, el.checked); return; }
+    if (typeof DEFAULT_PREFS[key] === 'number') {
+      var value = validatePref(key, Number(el.value));
+      /* Dragging a range slider fires `input` dozens of times per second.
+       * Only touch the CSS state that slider owns and its own readout here;
+       * the final `change` event (and every checkbox/choice/hotkey control)
+       * still runs the full setPref -> applyPrefs -> syncPrefsUI path. */
+      if (e.type === 'input' && el.type === 'range' && PREF_STYLE_APPLIERS[key]) {
+        if (prefs[key] !== value) { prefs[key] = value; savePrefsSoon(); }
+        applyStylePref(key);
+        syncSliderReadout(key);
+        return;
+      }
+      setPref(key, value);
+      return;
+    }
+    setPref(key, el.value);
   }
 
   function syncMascot() {
@@ -1331,7 +1340,10 @@
     var tokens = (theme && theme.tokens) || {};
     var nextTokenKeys = [];
     Object.keys(tokens).forEach(function (key) {
-      if (!/^--(?:ty|qw)-/i.test(key)) return;
+      /* Lowercase only: CSS custom properties are case-sensitive and the
+       * stylesheet consumes lowercase --ty-* / --qw-* names, so an uppercase
+       * key would be set but never referenced. */
+      if (!/^--(?:ty|qw)-/.test(key)) return;
       root.style.setProperty(key, tokens[key]);
       nextTokenKeys.push(key);
     });
@@ -1367,7 +1379,6 @@
       var img = ui.dock.querySelector('.qs-dock-avatar img');
       if (img) img.src = themeMascot(t, 'chibi');
     }
-    if (ui.modal) buildPetals(t);
     mascotLineIndex = -1;
     applyPrefs();
     syncAmbient(true);
@@ -1392,22 +1403,95 @@
     refreshPicker();
   }
 
+  /* ---------------- panel focus management ------------------------------
+   * The picker behaves like a modal dialog: Tab / Shift+Tab cycle through
+   * the visible controls inside .qs-dialog and wrap at both ends.  Closing
+   * returns focus to whoever opened it when that element is still on screen,
+   * otherwise to a visible launcher (never the display:none dock). */
+  var panelReturnFocus = null;
+  var PANEL_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+  function isVisibleFocusable(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.disabled) return false;
+    if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') return false;
+    var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')) return false;
+    var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    return !!(rect && rect.width > 0 && rect.height > 0);
+  }
+
+  function panelFocusables() {
+    if (!ui.dialog) return [];
+    var nodes = ui.dialog.querySelectorAll(PANEL_FOCUSABLE);
+    var list = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      if (node.disabled || node.tabIndex < 0 || node.type === 'hidden') continue;
+      if (!isVisibleFocusable(node)) continue;
+      list.push(node);
+    }
+    return list;
+  }
+
+  function tryFocus(el, preventScroll) {
+    if (!el || !el.focus) return false;
+    try { el.focus({ preventScroll: !!preventScroll }); }
+    catch (err) { try { el.focus(); } catch (err2) { return false; } }
+    return document.activeElement === el;
+  }
+
+  function trapPanelFocus(e) {
+    if (!ui.modal || ui.modal.hidden || !ui.dialog) return;
+    var items = panelFocusables();
+    if (!items.length) {
+      e.preventDefault();
+      tryFocus(ui.dialog, true);
+      return;
+    }
+    var index = items.indexOf(document.activeElement);
+    var next;
+    if (e.shiftKey) next = index <= 0 ? items[items.length - 1] : items[index - 1];
+    else next = index < 0 || index >= items.length - 1 ? items[0] : items[index + 1];
+    e.preventDefault();
+    tryFocus(next, false);
+  }
+
+  function restorePanelFocus() {
+    var target = panelReturnFocus;
+    panelReturnFocus = null;
+    if (target && target !== document.body && target !== document.documentElement &&
+        target.isConnected && isVisibleFocusable(target) && tryFocus(target, true)) return;
+    var triggers = [ui.dock, ui.quick, ui.mascot ? ui.mascot.querySelector('.qs-mascot-btn') : null];
+    for (var i = 0; i < triggers.length; i++) {
+      var el = triggers[i];
+      if (!el || !isVisibleFocusable(el)) continue;
+      if (tryFocus(el, true)) return;
+    }
+  }
+
   function openPanel() {
-    if (!ui.modal) return;
+    if (!ui.modal || !ui.modal.hidden) return;
     if (introPlaying) closeIntro();
+    var opener = document.activeElement;
+    panelReturnFocus = (opener && opener !== document.body && opener !== document.documentElement) ? opener : null;
     ui.modal.hidden = false;
     refreshPicker();
     refreshHotkeyUI();
     setHotkeyStatus(L('hkHelp'), false);
     requestVaultSkins();
-    window.setTimeout(function () { if (ui.closeBtn) ui.closeBtn.focus(); }, 20);
+    window.setTimeout(function () {
+      if (!ui.modal || ui.modal.hidden) return;
+      if (ui.closeBtn && isVisibleFocusable(ui.closeBtn)) tryFocus(ui.closeBtn, true);
+    }, 20);
   }
   function closePanel() {
-    if (!ui.modal) return;
+    if (!ui.modal || ui.modal.hidden) return;
     capturingHotkey = '';
     flushPrefsSave();
     ui.modal.hidden = true;
-    if (ui.dock) ui.dock.focus({ preventScroll: true });
+    if (ui.diy) ui.diy.classList.remove('qs-dragover');
+    restorePanelFocus();
   }
   function togglePanel() { if (ui.modal) { if (ui.modal.hidden) openPanel(); else closePanel(); } }
 
@@ -1536,6 +1620,14 @@
     return false;
   }
 
+  /* Only claim a file drag when the picker is open and the pointer is over
+   * the DIY drop zone.  Every other file drag/drop belongs to the host app
+   * (composer attachments etc.) and must not be preventDefault-ed here. */
+  function isDiyFileDrag(e) {
+    return !!(ui.modal && !ui.modal.hidden && ui.diy && e.target &&
+      ui.diy.contains(e.target) && isFileDrag(e));
+  }
+
   function importSkinFile(file) {
     if (!file) return;
     if (file.size > 28 * 1024 * 1024) {
@@ -1653,7 +1745,11 @@
       if (d.type === 'imported') {
         var imported = findExactTheme(d.id);
         if (imported) { applyTheme(d.id, undefined, true); if (!state.enabled) applyEnabled(true); }
-        setImportStatus(imported ? LT('mImported', '{name}', imported.name) : L('mImportOk'), false);
+        /* An import of an existing id replaces that pack; say so explicitly
+         * (strict boolean from the vault response, not text sniffing). */
+        setImportStatus(imported
+          ? LT(d.replaced === true ? 'mReplaced' : 'mImported', '{name}', imported.name)
+          : L('mImportOk'), false);
         if (ui.pasteBox) ui.pasteBox.hidden = true;
         if (ui.pasteText) ui.pasteText.value = '';
       } else if (d.type === 'deleted') {
@@ -1740,7 +1836,7 @@
     if (ui.diy) {
       ['dragenter', 'dragover'].forEach(function (name) {
         ui.diy.addEventListener(name, function (e) {
-          if (!isFileDrag(e)) return;
+          if (!isDiyFileDrag(e)) return;
           e.preventDefault();
           ui.diy.classList.add('qs-dragover');
         });
@@ -1786,11 +1882,14 @@
       if (skip) skip.textContent = L('introSkip');
     }
     if (ui.modal) {
+      var modalHadFocus = !ui.modal.hidden && !!ui.dialog && ui.dialog.contains(document.activeElement);
       ui.modal.innerHTML = modalInner();
       bindPanelNodes();
       refreshPicker();
       syncPrefsUI();
-      buildPetals(findTheme(state.themeId));
+      /* Rebuilding the panel detaches the focused control; keep keyboard
+       * focus inside the open dialog instead of dropping it onto <body>. */
+      if (modalHadFocus && ui.dialog) tryFocus(ui.dialog, true);
     }
   }
 
@@ -1901,11 +2000,11 @@
     document.body.appendChild(modal);
     ui.modal = modal;
     bindPanelNodes();
-    window.addEventListener('dragover', function (e) { if (isFileDrag(e)) e.preventDefault(); });
+    window.addEventListener('dragover', function (e) { if (isDiyFileDrag(e)) e.preventDefault(); });
     window.addEventListener('drop', function (e) {
-      if (!isFileDrag(e)) return;
+      if (!isDiyFileDrag(e)) return;
       e.preventDefault();
-      if (!ui.modal || ui.modal.hidden) return;
+      if (ui.diy) ui.diy.classList.remove('qs-dragover');
       var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (file) importSkinFile(file);
     });
@@ -2035,6 +2134,12 @@
       }
       if (matchedHotkey) return;
       if (e.key === 'Escape' && modal && !modal.hidden) { e.preventDefault(); closePanel(); }
+      /* Runs only after the capturing-hotkey branch and global hotkey
+       * matching above, so recording a key (even Tab) and Escape-to-close
+       * keep their behavior. */
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && modal && !modal.hidden) {
+        trapPanelFocus(e);
+      }
     }, true);
 
     window.addEventListener('storage', function (e) {
@@ -2048,7 +2153,7 @@
       if (e.key === ENABLED_KEY) applyEnabled(e.newValue !== '0', false);
     });
 
-    // Build wallpaper/mascot/petals after the nodes exist.
+    // Build wallpaper/mascot after the nodes exist.
     applyTheme(state.themeId, false);
     refreshPicker();
     requestVaultSkins();

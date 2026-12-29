@@ -16,10 +16,18 @@
   const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // 6 MB per image
   const MAX_ZIP_ENTRIES = 24;
 
+  // Optional English-interface intro copy (kickerEn / titleEn / lineEn). Caps must stay in sync with the
+  // authoring prompts below and the existing Chinese caps (kicker ≤ 64, title ≤ 40, line ≤ 100).
+  const INTRO_EN_LIMITS = { kickerEn: 80, titleEn: 60, lineEn: 160 };
+
   const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp)$/i;
   const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
-  const VALID_TOKEN_KEY_RE = /^--(?:ty|qw)-[a-z0-9-]+$/i;
-  const FORBIDDEN_CSS_RE = /[;{}<>\\]|\/\*|\burl\s*\(|@import\b|expression\s*\(|javascript\s*:|[\r\n]/i;
+  // CSS custom properties are case-sensitive: qwen-skin.css only reads lowercase --ty-* / --qw-* names, so reject any
+  // other casing at import instead of storing tokens that would silently have no effect.
+  const VALID_TOKEN_KEY_RE = /^--(?:ty|qw)-[a-z0-9-]+$/;
+  // Token values are color / line / background values (the stylesheet uses them in color-like properties only), so
+  // quotes and backticks are never needed. Reject them as defense in depth alongside the existing CSS injection chars.
+  const FORBIDDEN_CSS_RE = /[;{}<>\\'"`]|\/\*|\burl\s*\(|@import\b|expression\s*\(|javascript\s*:|[\r\n]/i;
   const VALID_ASSET_SLOTS = ['wallpaper', 'introImage', 'introPortrait', 'mascotChibi', 'mascotFullbody'];
   const VALID_INTRO_STYLES = new Set([
     'porcelain',
@@ -833,6 +841,21 @@
         title: String(rawManifest.intro.title || name).trim().slice(0, 40),
         line: String(rawManifest.intro.line || `「${name} 已就绪，开始今天的创作吧！」`).trim().slice(0, 100)
       };
+      // English-interface intro copy is optional: keep it only when it is a non-empty string. Trim, cap, and never
+      // fabricate a fallback — absent / blank / non-string values stay omitted so the frontend keeps its own English
+      // fallback (built-in English copy when available, otherwise the kicker / title / line above).
+      for (const [enKey, enCap] of Object.entries(INTRO_EN_LIMITS)) {
+        const rawEn = rawManifest.intro[enKey];
+        if (typeof rawEn !== 'string') continue;
+        let enText = rawEn.trim();
+        if (!enText) continue;
+        if (enText.length > enCap) {
+          enText = enText.slice(0, enCap);
+          // Do not leave half of a surrogate pair (e.g. an emoji) dangling at the cut point.
+          if (/[\uD800-\uDBFF]$/.test(enText)) enText = enText.slice(0, -1);
+        }
+        intro[enKey] = enText;
+      }
       const focus = normPoint(rawManifest.intro.focus);
       const anchor = normPoint(rawManifest.intro.anchor);
       if (focus) intro.focus = focus;
@@ -1282,6 +1305,9 @@ Hard rules:
     "kicker": "LADY QWEN · MIDNIGHT ORCHID",
     "title": "Orchid · Curtain Up",
     "line": "\\"The lamps are lit — what shall we get done today?\\"",
+    "kickerEn": "LADY QWEN · MIDNIGHT ORCHID",
+    "titleEn": "Orchid · Curtain Up",
+    "lineEn": "\\"The lamps are lit — what shall we get done today?\\"",
     "focus": { "x": 0.72, "y": 0.3 },
     "anchor": { "x": 0.6, "y": 0.55 }
   },
@@ -1367,7 +1393,7 @@ Note the coordinate switch (see 4.3): **with \`introImage\`, \`focus\` / \`ancho
 | \`assets\` | only \`wallpaper\` / \`introImage\` / \`mascotChibi\` / \`mascotFullbody\` (plus legacy \`introPortrait\`, not recommended); values are in-pack relative paths |
 
 ### 4.2 \`tokens\` (required object)
-- Keys must be \`--ty-*\` or \`--qw-*\`; values non-empty strings without \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`, newlines, \`/*\`, \`url(\`, \`@import\`, \`expression(\`, \`javascript:\`.
+- Keys must be lowercase \`--ty-*\` or \`--qw-*\` (uppercase letters are rejected: CSS custom properties are case-sensitive and the stylesheet only reads lowercase names); values must be non-empty strings without \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`, quotes (\`'\` \`"\`) or backticks, newlines, \`/*\`, \`url(\`, \`@import\`, \`expression(\`, \`javascript:\`.
 - These core colors accept **only** \`#RRGGBB\` or \`rgba(r,g,b,a)\` (comma form; \`hsl()\`, color names and \`rgb(r g b / a)\` are rejected). **Prefer opaque \`#RRGGBB\`**: alpha is dropped when the engine derives surface layers.
   \`--ty-theme-primary\` (accent / primary button), \`--ty-background-base\` (canvas), \`--ty-background-pc-sidebar\` (sidebar), \`--ty-background-card\` (cards / composer), \`--ty-text-primary\`, \`--ty-text-secondary\`, \`--ty-text-caption\`, optionally \`--ty-background-input\`, \`--ty-text-on-inverse\`, \`--ty-color-primary\`.
 - Also set \`--ty-text-link\` (secondary accent) and \`--ty-background-user-query\` (user bubble). The dozens of other variables (sidebar, menus, workbench, skill plaza, Markdown code blocks, settings window…) are derived automatically — don't hand-write them.
@@ -1382,6 +1408,9 @@ Note the coordinate switch (see 4.3): **with \`introImage\`, \`focus\` / \`ancho
 | \`title\` | ≤ 40 chars; text before \` · \` is the big title (one line of huge type — **keep it short, ≤ 6 CJK characters or ~12 Latin letters**), text after \` · \` is the subtitle |
 | \`subtitle\` | optional, ≤ 40 chars, replaces the part of \`title\` after \` · \` |
 | \`line\` | ≤ 100 chars, one tagline |
+| \`kickerEn\` | optional, ≤ 80 chars — English-interface \`kicker\` (small monospace caps). Omit / blank → no English value is stored or invented; the English UI falls back to its existing kicker (built-in English copy when available, otherwise your \`kicker\`) |
+| \`titleEn\` | optional, ≤ 60 chars — English-interface \`title\` (same \` · \` big-title/subtitle split; keep the big title short). Omit → existing English fallback (built-in English intro title, otherwise your \`title\`) |
+| \`lineEn\` | optional, ≤ 160 chars — English-interface \`line\`. Omit → existing English fallback (built-in English tagline, otherwise your \`line\`) |
 | \`focus\` | \`{x,y}\`, 0–1, normalized to the **performing picture**: the **center of the character's pupils** (not eyebrows or forehead) on \`wallpaper.jpg\` without \`introImage\`, on \`intro.jpg\` with it. Line art starts here and the camera pulls back from here. Measure it on the image you actually generated — don't copy the example |
 | \`anchor\` | \`{x,y}\`, 0–1, the reveal burst point (lamp, fan, cup, curtain gap…), same coordinate space as \`focus\` |
 | \`wallpaperFocus\` | \`{x,y}\`, 0–1, **only with \`introImage\`**: the eye position on \`wallpaper.jpg\` |
@@ -1389,6 +1418,8 @@ Note the coordinate switch (see 4.3): **with \`introImage\`, \`focus\` / \`ancho
 | \`curtainColor\` | optional \`#RRGGBB\` to dye the curtain separately (defaults to \`--ty-theme-primary\`) |
 | \`titleAlign\` | only \`"right"\` (title on the right, for intro pictures with the character on the left); omit for the default left side |
 | \`crops\` | optional, **exactly 4** \`{x,y,z}\` (fewer drops all of them), same space as \`focus\`, \`z\` = zoom 1.4–4, ordered far to near with the eye last. Used only by \`veil\`'s four flashes; omitted → framed around the eye automatically |
+
+> \`kickerEn\` / \`titleEn\` / \`lineEn\` accept strings only — numbers, arrays, objects and booleans are ignored, and blank strings count as omitted. Values are trimmed and cut to 80 / 60 / 160 chars. Nothing is machine-translated or invented: if your default \`kicker\` / \`title\` / \`line\` are already English you can omit the \`*En\` fields (template 3.1 repeats its English default in them only to show the shape); if the default copy is Chinese, add the \`*En\` fields so the English interface shows English.
 
 ### 4.4 \`defaults\` (optional, clamped to range; tune them to your wallpaper's brightness instead of copying the example)
 \`wpOpacity\` 0.1–1 · \`wpBlur\` 0–14 (px) · \`surfaceOpacity\` 0.45–0.98 (frosted card opacity) · \`scrimOpacity\` 0–1 (reading scrim) · \`wpPosX\` 35–100 (wallpaper horizontal alignment %, **78–85** when the hero is on the right) · \`radiusStyle\` \`"sharp"|"balanced"|"soft"\` · \`mascotMode\` \`"none"|"chibi"|"fullbody"\` (**only chibi / fullbody when that mascot image ships, otherwise none**) · \`mascotOpacity\` 0.2–1 · \`particles\` / \`clickEffects\` / \`parallax\` booleans.
@@ -1446,8 +1477,8 @@ if not isinstance(t, dict): errs.append('缺少 tokens 对象'); t = {}
 HEX = re.compile(r'^#([0-9a-fA-F]{6})$')
 CORE = ['--ty-theme-primary','--ty-background-base','--ty-background-pc-sidebar','--ty-background-card','--ty-text-primary','--ty-text-secondary','--ty-text-caption']
 for k, v in t.items():
-    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k, re.I): errs.append('非法 token 键 ' + k)
-    if not isinstance(v, str) or re.search(r'[;{}<>\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
+    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k): errs.append('非法 token 键 ' + k)
+    if not isinstance(v, str) or re.search(r'[;{}<>\\'"\`\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
 for k in CORE:
     if k not in t or not HEX.match(t[k]): errs.append('核心色缺失或不是 #RRGGBB: ' + k)
 MAG = lambda b: b[:8] == b'\\x89PNG\\r\\n\\x1a\\n' or b[:3] == b'\\xff\\xd8\\xff' or (b[:4] == b'RIFF' and b[8:12] == b'WEBP')
@@ -1460,6 +1491,9 @@ for slot, path in (m.get('assets') or {}).items():
     if len(b) > 6 * 1024 * 1024: errs.append(p + ' > 6MB')
     if not MAG(b): errs.append(p + ' 不是真实 PNG/JPEG/WebP')
 it = m.get('intro') or {}
+for k, n in (('kickerEn', 80), ('titleEn', 60), ('lineEn', 160)):
+    v = it.get(k)
+    if v is not None and (not isinstance(v, str) or not v.strip() or len(v.strip()) > n): errs.append('intro.' + k + ' 可选；填写时须为非空字符串且 ≤ %d 字符' % n)
 if it and it.get('style') not in ('veil','breeze','porcelain','milktea','neon','sakura','ink','amber'): errs.append('intro.style 非法')
 if it and m.get('baseGround') == 'light' and it.get('style') not in ('breeze','milktea','ink'): errs.append('浅色皮的 intro.style 只能是 breeze / milktea / ink')
 if it and m.get('baseGround', 'dark') != 'light' and it.get('style') in ('breeze','milktea','ink'): errs.append('暗色皮的 intro.style 只能是 veil / porcelain / neon / sakura / amber')
@@ -1575,6 +1609,9 @@ The Qianwen skin theme / character concept / local reference images I want this 
     "kicker": "LADY QWEN · MIDNIGHT ORCHID",
     "title": "午夜兰庭 · 启幕",
     "line": "「灯已点亮，今天想一起完成什么？」",
+    "kickerEn": "LADY QWEN · MIDNIGHT ORCHID",
+    "titleEn": "Midnight Orchid · Curtain Up",
+    "lineEn": "The lamps are lit — what shall we get done today?",
     "focus": { "x": 0.72, "y": 0.3 },
     "anchor": { "x": 0.6, "y": 0.55 }
   },
@@ -1660,7 +1697,7 @@ The Qianwen skin theme / character concept / local reference images I want this 
 | \`assets\` | 只认 \`wallpaper\` / \`introImage\` / \`mascotChibi\` / \`mascotFullbody\`（以及旧版 \`introPortrait\`，有壁纸时开场用不到，不建议提供）；值是包内相对路径字符串 |
 
 ### 4.2 \`tokens\`（必填对象）
-- 键名只能是 \`--ty-*\` 或 \`--qw-*\`；值必须是非空字符串，不能含 \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`、换行、\`/*\`、\`url(\`、\`@import\`、\`expression(\`、\`javascript:\`。
+- 键名只能是全小写的 \`--ty-*\` 或 \`--qw-*\`（含大写字母的键会被拒绝：CSS 自定义属性区分大小写，样式表只读取小写名称）；值必须是非空字符串，不能含 \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`、引号（\`'\` \`"\`）或反引号、换行、\`/*\`、\`url(\`、\`@import\`、\`expression(\`、\`javascript:\`。
 - 下面这些核心色**只能**写 \`#RRGGBB\` 或 \`rgba(r,g,b,a)\`（逗号分隔；\`hsl()\`、颜色英文名、\`rgb(r g b / a)\` 新语法都会被拒）。**推荐一律用不透明的 \`#RRGGBB\`**，因为引擎派生各层表面色时会丢掉 alpha：
   \`--ty-theme-primary\`（强调色/主按钮）、\`--ty-background-base\`（画布底）、\`--ty-background-pc-sidebar\`（侧栏）、\`--ty-background-card\`（卡片/输入框）、\`--ty-text-primary\`、\`--ty-text-secondary\`、\`--ty-text-caption\`，以及可选的 \`--ty-background-input\`、\`--ty-text-on-inverse\`、\`--ty-color-primary\`。
 - 另外建议填写 \`--ty-text-link\`（次强调色）与 \`--ty-background-user-query\`（用户气泡）。其余侧栏、下拉、工作台、技能广场、Markdown 代码块、独立设置窗等几十个变量都由引擎自动派生，不需要也不建议手写。
@@ -1675,6 +1712,9 @@ The Qianwen skin theme / character concept / local reference images I want this 
 | \`title\` | ≤ 40 字；\` · \` 前是大标题（单行巨字，**建议 ≤ 6 个汉字**，太长会超出屏幕），\` · \` 后是副标题 |
 | \`subtitle\` | 可选，≤ 40 字，写了会替代 \`title\` 里 \` · \` 之后的副标题 |
 | \`line\` | ≤ 100 字，一句台词 |
+| \`kickerEn\` | 可选，≤ 80 字符——英文界面专用 \`kicker\`（小号等宽大写字）。省略或留空时不会存入、也不会编造英文；英文界面沿用现有英文引导字（内置主题有英文文案时用它，否则退回你的 \`kicker\`） |
+| \`titleEn\` | 可选，≤ 60 字符——英文界面专用 \`title\`（同样用 \` · \` 分主副标题，大标题保持短）。省略时英文界面沿用现有英文开场标题（内置主题）或退回你的 \`title\` |
+| \`lineEn\` | 可选，≤ 160 字符——英文界面专用 \`line\`。省略时英文界面沿用现有英文主题语（内置主题）或退回你的 \`line\` |
 | \`focus\` | \`{x,y}\`，0~1，按**表演画面原图**宽高归一化：没有 \`introImage\` 时是 \`wallpaper.jpg\` 里角色**两眼瞳孔中心**（不是眉毛或额头）的位置，有 \`introImage\` 时是 \`intro.jpg\` 里眼睛的位置。勾线从这里出发、镜头从这里拉远。请根据你实际生成的图来填，不要照抄示例 |
 | \`anchor\` | \`{x,y}\`，0~1，显影爆发点（灯、扇、杯、帘缝等），坐标系同 \`focus\` |
 | \`wallpaperFocus\` | \`{x,y}\`，0~1，**仅在有 \`introImage\` 时使用**：\`wallpaper.jpg\` 里眼睛的位置 |
@@ -1682,6 +1722,8 @@ The Qianwen skin theme / character concept / local reference images I want this 
 | \`curtainColor\` | 可选，\`#RRGGBB\`，单独指定帘幕颜色（默认用 \`--ty-theme-primary\`） |
 | \`titleAlign\` | 只能是 \`"right"\`（标题放右侧，适合人物在左的开场画面）；默认左侧就省略此字段 |
 | \`crops\` | 可选，**必须正好 4 个** \`{x,y,z}\`（少于 4 个整组丢弃），坐标系同 \`focus\`，\`z\` 为放大倍数 1.4~4；顺序由远到近，最后一个就是眼睛。只有 \`veil\` 的四连闪会用到，省略则自动围绕眼睛取景 |
+
+> \`kickerEn\` / \`titleEn\` / \`lineEn\` 只接受字符串——数字、数组、对象、布尔值都会被忽略，空白字符串视同未填；值会去掉首尾空白并分别截到 80 / 60 / 160 字符。导入器不会自动翻译或编造英文：如果 \`kicker\` / \`title\` / \`line\` 本身已经是英文，可以省略这三个字段；如果默认文案是中文，请补上 \`*En\` 字段，英文界面才会显示英文。
 
 ### 4.4 \`defaults\`（可选，超出范围会被夹紧；请按你的壁纸明暗来调，不要照抄示例）
 \`wpOpacity\` 0.1~1（壁纸不透明度）· \`wpBlur\` 0~14（像素）· \`surfaceOpacity\` 0.45~0.98（毛玻璃卡片不透明度）· \`scrimOpacity\` 0~1（阅读遮罩）· \`wpPosX\` 35~100（壁纸水平对齐百分比，主角在右时用 **78~85**）· \`radiusStyle\` \`"sharp"|"balanced"|"soft"\` · \`mascotMode\` \`"none"|"chibi"|"fullbody"\`（**提供了对应挂件图才设为 chibi / fullbody，否则必须是 none**）· \`mascotOpacity\` 0.2~1 · \`particles\` / \`clickEffects\` / \`parallax\` 布尔值。
@@ -1739,8 +1781,8 @@ if not isinstance(t, dict): errs.append('缺少 tokens 对象'); t = {}
 HEX = re.compile(r'^#([0-9a-fA-F]{6})$')
 CORE = ['--ty-theme-primary','--ty-background-base','--ty-background-pc-sidebar','--ty-background-card','--ty-text-primary','--ty-text-secondary','--ty-text-caption']
 for k, v in t.items():
-    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k, re.I): errs.append('非法 token 键 ' + k)
-    if not isinstance(v, str) or re.search(r'[;{}<>\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
+    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k): errs.append('非法 token 键 ' + k)
+    if not isinstance(v, str) or re.search(r'[;{}<>\\'"\`\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
 for k in CORE:
     if k not in t or not HEX.match(t[k]): errs.append('核心色缺失或不是 #RRGGBB: ' + k)
 MAG = lambda b: b[:8] == b'\\x89PNG\\r\\n\\x1a\\n' or b[:3] == b'\\xff\\xd8\\xff' or (b[:4] == b'RIFF' and b[8:12] == b'WEBP')
@@ -1753,6 +1795,9 @@ for slot, path in (m.get('assets') or {}).items():
     if len(b) > 6 * 1024 * 1024: errs.append(p + ' > 6MB')
     if not MAG(b): errs.append(p + ' 不是真实 PNG/JPEG/WebP')
 it = m.get('intro') or {}
+for k, n in (('kickerEn', 80), ('titleEn', 60), ('lineEn', 160)):
+    v = it.get(k)
+    if v is not None and (not isinstance(v, str) or not v.strip() or len(v.strip()) > n): errs.append('intro.' + k + ' 可选；填写时须为非空字符串且 ≤ %d 字符' % n)
 if it and it.get('style') not in ('veil','breeze','porcelain','milktea','neon','sakura','ink','amber'): errs.append('intro.style 非法')
 if it and m.get('baseGround') == 'light' and it.get('style') not in ('breeze','milktea','ink'): errs.append('浅色皮的 intro.style 只能是 breeze / milktea / ink')
 if it and m.get('baseGround', 'dark') != 'light' and it.get('style') in ('breeze','milktea','ink'): errs.append('暗色皮的 intro.style 只能是 veil / porcelain / neon / sakura / amber')
