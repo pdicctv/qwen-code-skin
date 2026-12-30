@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>UI fixture · Qwen 0.35.0 compact-sidebar dock layout</title>
+<link rel="stylesheet" href="/repo/qwen-skin.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+  body { font: 13px system-ui; }
+  #root { position: absolute; inset: 0; }
+  /* Geometry mirrors live Qwen Code Desktop 0.35.0 at 720x480 CSS px:
+     composer x=64..656, y=265..421, context row y=381..421,
+     workspace button x=68..137, y=387..415. */
+  ._app_cnvuv_1 { position: absolute; inset: 0; }
+  ._chatPane_cnvuv_132 { position: absolute; left: 0; right: 0; top: 53px; bottom: 0; }
+  ._footer_cnvuv_712 { position: fixed; left: 50%; bottom: 45px; width: 632px; height: 170px; transform: translateX(-50%); }
+  ._composer_cnvuv_1292 { position: absolute; left: 50%; bottom: 14px; width: 592px; height: 156px; transform: translateX(-50%); }
+  ._content_104o3_45 { position: absolute; left: 0; right: 0; top: 0; bottom: 40px; border-radius: 22px; }
+  ._contextRow_104o3_1592 { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; }
+  ._workspaceSelectTrigger_104o3_2924 { position: absolute; left: 4px; top: 6px; width: 69px; height: 28px; border: 0; background: #2a2238; color: #eee; }
+</style>
+</head>
+<body>
+  <div id="root">
+    <div class="_app_cnvuv_1 _appWithSidebar_cnvuv_470 _themeDark_cnvuv_23 dark" data-web-shell-root data-web-shell-shadcn data-compact-sidebar>
+      <div class="_chatPane_cnvuv_132" data-web-shell-chat-pane></div>
+      <div class="_footer_cnvuv_712">
+        <div class="_composer_cnvuv_1292">
+          <div class="_content_104o3_45" data-web-shell-composer-content data-web-shell-composer></div>
+          <div class="_contextRow_104o3_1592" data-web-shell-composer-context-row>
+            <button type="button" class="_toolBtn_104o3_1551 _workspaceSelectTrigger_104o3_2924" aria-label="工作区">Qwen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      try { localStorage.clear(); } catch (e) {}
+      ['qwen-code-skin.theme', 'qwen-code-skin.enabled', 'qwen-code-skin.prefs', 'qwen-code-skin.intro-day'].forEach(function (k) {
+        document.cookie = k + '=; path=/; max-age=0';
+      });
+      try { localStorage.setItem('qwen-code-skin.prefs', JSON.stringify({ introEnabled: false })); } catch (e) {}
+      window.__QWEN_SKIN_VAULT__ = { origin: location.origin, token: '', deskLang: 'zh' };
+    })();
+  </script>
+  <script src="/repo/themes.js"></script>
+  <script src="/repo/qwen-skin-ambient.js"></script>
+  <script src="/repo/qwen-skin.js"></script>
+</body>
+</html>

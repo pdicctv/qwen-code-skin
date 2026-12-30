@@ -314,7 +314,7 @@ html.qwen-skinned [class*="_hamburgerButton_"]:hover {
 }
 
 /* ---------- welcome / empty-state hero --------------------------------- */
-/* Qwen Code Desktop 0.33.1 renders the welcome header with stable data
+/* Qwen Code Desktop 0.35.0 renders the welcome header with stable data
  * attributes: <div data-welcome-header [data-brand-only]>
  *   <div class=titleRow>[optional prefix span]<span class=title>…</span></div>
  *   [<div class=subtitle>…</div>]
@@ -379,7 +379,7 @@ html.qwen-skinned [data-web-shell-user-bubble] {
 }
 
 /* ---------- composer glass card ---------------------------------------- */
-/* Qwen Code Desktop 0.33.1: use the stable data attributes instead of the
+/* Qwen Code Desktop 0.35.0: use the stable data attributes instead of the
  * hashed CSS-module classes (_content_104o3_45 / _container_104o3_18). */
 html.qwen-skinned [data-web-shell-composer-content] {
   background:
@@ -471,6 +471,21 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 }
 #qwen-skin-dock .qs-dock-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.45); transform-origin: 50% 4%; }
 #qwen-skin-dock .qs-dock-label { line-height: 1; }
+
+/* Qwen Code Desktop 0.35.0's compact-sidebar layout lets the composer span
+ * the left gutter (and places the Workspace selector in its context row), so
+ * the labelled bottom-left pill would cover that host control.  In the host's
+ * compact-sidebar mode collapse to an icon-only circle; layouts with the full
+ * sidebar keep the labelled pill.  The host root carries both data attributes
+ * (verified on 0.35.0); :has() lets us key off the actual layout state instead
+ * of guessing a viewport breakpoint. */
+html.qwen-skinned:has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock {
+  left: 8px;
+  bottom: 10px;
+  gap: 0;
+  padding: 4px;
+}
+html.qwen-skinned:has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock .qs-dock-label { display: none; }
 
 #qwen-skin-modal[hidden] { display: none !important; }
 #qwen-skin-modal {

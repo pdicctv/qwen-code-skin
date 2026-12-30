@@ -4,7 +4,7 @@
 
 # Lady Qwen · Qwen Code Desktop Skins
 
-A desktop skin for the **official Qwen Code Desktop 0.33.1 (Windows)**, porting the seven theme asset sets from [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin) (the Qwen desktop skin plugin, `.qianwen-skins` v1.1.0).
+A desktop skin for the **official Qwen Code Desktop 0.35.0 (Windows)**, porting the seven theme asset sets from [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin) (the Qwen desktop skin plugin, `.qianwen-skins` v1.1.0).
 
 Official Qwen Code Desktop repository: [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) · Download: [latest Qwen Code Desktop](https://github.com/QwenLM/qwen-code/releases/tag/desktop-latest).
 
@@ -16,8 +16,8 @@ Official Qwen Code Desktop repository: [QwenLM/qwen-code](https://github.com/Qwe
 - Seven themes: Velvet Veil, Porcelain Starlight, Cloud Milk-Tea, Neon Cyber, Sakura Twilight, Ink & Jade, and Amber Atelier. Wallpapers, intro portraits, chibi avatars, and chibi / full-body artwork all come from the original Qwen skin plugin assets; the color palettes, badges, welcome messages, intro copy, and mascot lines also come from the original themes. The round avatar on the bottom-left "Skin" button now correctly shows the active theme's chibi portrait (fixing an earlier fallback that cropped the wallpaper). The wide intro art (Velvet Veil, Porcelain Starlight) is now full-bleed and fades into the copy instead of showing as a rectangular card; intro titles no longer wrap, and the bottom skip hint is back on screen.
 - Velvet Veil is used by default. Clicking a card switches instantly, and **the current selection is remembered** (in a browser cookie, so it survives Qwen Code's port change on every restart).
 - The **"Switch to default look"** button at the bottom-right of the panel immediately restores the official UI; the "Skin" button stays (if "Hide the bottom-left 'Skin' button" is enabled, it stays hidden after switching as well; bring it back with the ✿ icon on the left or the default `Ctrl + Shift + K`).
-- `Esc` closes the panel. The default `Ctrl + Shift + K` reopens it at any time (it works while typing in a text field too; you can rebind it under "Keyboard shortcuts").
-- **Keyboard shortcuts**: defaults are `Ctrl + Shift + K` for the skin panel, `Ctrl + Shift + H` to hide / show the interface, and `Ctrl + Shift + ~` to hide / show the ✿ icon (requiring "Hide the bottom-left 'Skin' button"). The "Keyboard shortcuts" section at the bottom of the panel lets you click each shortcut to rebind it: any key combination is accepted (including single keys, Shift-only combos, and combos with or without Ctrl/Alt/Win; combos reserved by Windows may not reach the app), single keys act globally (they fire while typing too), duplicate bindings are allowed — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` to cancel while recording. Use "Reset shortcuts" to restore the defaults; custom bindings are remembered.
+- `Esc` closes the panel. The default `Ctrl + Shift + K` reopens it at any time (you can rebind it under "Keyboard shortcuts").
+- **Keyboard shortcuts**: defaults are `Ctrl + Shift + K` for the skin panel, `Ctrl + Shift + H` to hide / show the interface, and `Ctrl + Shift + ~` to hide / show the ✿ icon (requiring "Hide the bottom-left 'Skin' button"). The "Keyboard shortcuts" section at the bottom of the panel lets you click each shortcut to rebind it: any key combination is accepted (including Shift-only combos and combos with or without Ctrl/Alt/Win; combos reserved by Windows may not reach the app), duplicate bindings are allowed — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` to cancel while recording. Use "Reset shortcuts" to restore the defaults; custom bindings are remembered.
 
 <img width="1190" height="253" alt="Keyboard shortcuts panel" src="docs/images/keyboard-shortcuts.png" />
 
@@ -82,7 +82,7 @@ The "Copy AI authoring prompt" output follows the same rule (Chinese / English v
 | `test-vault-auth.cjs` | Automated check: vault token, Host, Origin and Referer checks; import → delete round trip (including `defaults` passthrough); malformed requests, port conflicts, corrupt stores and write-failure safeguards; the old GET `/delete` still returns 404 |
 | `test-skinpack.cjs` | Automated check: fallback IDs for non-ASCII skin names are unique and stable, while ordinary ASCII slugs are unchanged |
 | `locate.ps1` | Auto-locates Qwen Code Desktop's Web Shell (registry uninstall info + common install directories) |
-| `app-backup/index.html` | Untouched official original index.html (Qwen Code Desktop 0.33.1, LF) used as the round-trip test baseline |
+| `app-backup/index.html` | Untouched official original index.html (Qwen Code Desktop 0.35.0, LF) used as the round-trip test baseline |
 | `validate.cjs` | Dependency-free static validation: JS syntax, CSS braces, asset references for 7 themes, orphan / duplicate asset / BOM checks |
 | `build.ps1` | One-command validation → optional install → rebuild the release package `qwen-code-skin.zip` in the repository's parent directory and print its size and SHA-256 |
 | `installer/` | One-click installer source (C# WinForms): embedded skin payload, `build-installer.ps1`, icon and [notes](installer/README.md) (currently Chinese); builds the single-file `QwenCodeSkin-Setup.exe` (output outside the repository) |
@@ -90,7 +90,7 @@ The "Copy AI authoring prompt" output follows the same rule (Chinese / English v
 
 ## Install / update
 
-Requirements: **Windows 10/11** with the official **Qwen Code Desktop 0.33.1** installed. The built-in PowerShell 5.1 and .NET Framework 4.x are sufficient. Administrator rights are usually not required; if Qwen Code Desktop is installed in a protected directory, or the installer reports that it lacks write permission, run the installer as administrator.
+Requirements: **Windows 10/11** with the official **Qwen Code Desktop 0.35.0** installed. The built-in PowerShell 5.1 and .NET Framework 4.x are sufficient. Administrator rights are usually not required; if Qwen Code Desktop is installed in a protected directory, or the installer reports that it lacks write permission, run the installer as administrator.
 
 ### Option 1: one-click installer (recommended)
 
@@ -101,7 +101,7 @@ Requirements: **Windows 10/11** with the official **Qwen Code Desktop 0.33.1** i
 
 Notes:
 
-- The installer is a single offline executable (.NET Framework WinForms) with the install scripts, skin code, and assets embedded; it needs no network. Run it again to update an existing installation. The current latest Release is **v2.0.1**.
+- The installer is a single offline executable (.NET Framework WinForms) with the install scripts, skin code, and assets embedded; it needs no network. Run it again to update an existing installation. The current latest Release is **v2.0.2**.
 - The exe is not code-signed yet, so Windows SmartScreen may warn on the first launch. Confirm the file came from this repository's Release and verify its SHA-256 against `SHA256SUMS.txt`. Check command: `Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`.
 - If Qwen Code is running and you have not enabled automatic restart, the installer asks for confirmation first. "Force-close old processes if they do not exit within 10 seconds" can lose unsaved work and is off by default.
 - The installer also provides "Uninstall (restore original look)"; see the "Uninstall" section below.
@@ -161,7 +161,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 
 You can also run just `node validate.cjs`. It checks that all seven themes' `wallpaperImage / introImage / mascotImage / mascotFull` in `themes.js` exist, that no assets are left unreferenced, that no assets have duplicate content, and that PowerShell scripts carry a UTF-8 BOM.
 `build.ps1` prefers Qwen Code Desktop's bundled Node and falls back to `node` on PATH.
-Before installing, `build.ps1` also runs `test-skinpack.cjs` (DIY skin IDs, English intro fields and token validation), `test-roundtrip.ps1` (a real UTF-8 disk HTML injection/uninstall SHA-256 round trip), `test-install-recovery.ps1` (isolated-fixture install crash recovery, rollback and token consistency, 9 scenarios), `test-vault-auth.cjs` (vault authentication, response headers, asset/storage limits and store-write safeguards, 196 assertions) and `test-ui/run-ui-tests.cjs` (112 headless Edge/Chrome UI checks; skipped automatically when no browser is found); if any step fails, installation does not proceed.
+Before installing, `build.ps1` also runs `test-skinpack.cjs` (DIY skin IDs, English intro fields and token validation), `test-roundtrip.ps1` (a real UTF-8 disk HTML injection/uninstall SHA-256 round trip), `test-install-recovery.ps1` (isolated-fixture install crash recovery, rollback and token consistency, 9 scenarios), `test-vault-auth.cjs` (vault authentication, response headers, asset/storage limits and store-write safeguards, 196 assertions) and `test-ui/run-ui-tests.cjs` (117 headless Edge/Chrome UI checks; skipped automatically when no browser is found); if any step fails, installation does not proceed.
 
 ### Building the one-click installer
 
@@ -192,6 +192,12 @@ Then quit and reopen Qwen Code Desktop. Uninstall restores the official index.ht
 
 ## Changelog
 
+### v2.0.2 (2026-12-30)
+
+- **Qwen Code Desktop 0.35.0 compatibility**: updated for the new Web Shell bundles (`index-BYw09THk.js` / `index-C1lCK60P.css`); the welcome-header `data-welcome-header`, sidebar, composer and bubble hooks and styles were verified on the real 0.35.0 page; `app-backup/index.html` is synced to the untouched 0.35.0 original; in the host's compact-sidebar layout the skin button collapses into a round bottom-left floating button so it no longer covers the composer's Workspace selector, while the full-sidebar layout keeps the labelled "Skin" pill; install hints, backup baseline and documentation now target 0.35.0; the UI regression suite adds compact/full-sidebar dock-layout assertions (112 → 117).
+
+Full details: [v2.0.2 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.2).
+
 ### v2.0.1 (2026-12-29)
 
 #### Security & reliability
@@ -216,7 +222,7 @@ Then quit and reopen Qwen Code Desktop. Uninstall restores the official index.ht
 - `test-skinpack.cjs`: **69** assertions (English intro fields/caps, ZIP round trip, uppercase token keys and quote/backtick rejection, etc.).
 - New `test-install-recovery.ps1`: **9 scenarios, 20** `install.ps1` invocations in an isolated fixture, covering fresh/repeat installs, hard crashes around asset and index/gz swaps, full/incomplete rollback, token restoration consistency and another AppRoot's journal protection.
 - New `test-ui/run-ui-tests.cjs` and five isolated HTML fixtures: **112** headless Edge/Chrome assertions (stable welcome selectors, focus trap, slider fast path, drag-and-drop scope, English intro/replacement notice, key light-theme contrast values, particles and wallpaper filter); skipped automatically when no browser is found.
-- All of the above are wired into `build.ps1`; a full local `build.ps1 -NoZip` run currently takes about a minute with **0 failures**.
+- All of the above are wired into `build.ps1`.
 
 Full details: [v2.0.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.1).
 
@@ -232,7 +238,7 @@ Full details: [v2.0.1 Release](https://github.com/pdicctv/qwen-code-skin/release
 
 #### New features & UI
 
-- **Keyboard shortcuts fully unlocked**: "Keyboard shortcuts" at the bottom of the panel lets you rebind "Open / close skin panel", "Hide / show interface (focus mode)", and "Hide / show the ✿ icon" (defaults `Ctrl + Shift + K`, `Ctrl + Shift + H`, `Ctrl + Shift + ~`). Any key combination works (single keys, Shift, Ctrl / Alt / Win; combos reserved by Windows may not work); bindings may duplicate other actions — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` while recording to cancel, and use "Reset shortcuts" to restore defaults; custom bindings are saved and UI hints update with them.
+- **Keyboard shortcuts fully unlocked**: "Keyboard shortcuts" at the bottom of the panel lets you rebind "Open / close skin panel", "Hide / show interface (focus mode)", and "Hide / show the ✿ icon" (defaults `Ctrl + Shift + K`, `Ctrl + Shift + H`, `Ctrl + Shift + ~`). Any key combination works (Shift, Ctrl / Alt / Win, etc.; combos reserved by Windows may not work); bindings may duplicate other actions — saving shows a duplicate notice, and pressing the key fires every matching action; press `Esc` while recording to cancel, and use "Reset shortcuts" to restore defaults; custom bindings are saved and UI hints update with them.
 - **✿ hotkey and tip**: the default shortcut for hiding the ✿ icon is now `Ctrl + Shift + ~`; it only applies while the "Hide the bottom-left 'Skin' button" option is enabled. When checked, a tip below the option shows the current shortcut.
 - **Adjustable wallpaper breathing**: added the "Wallpaper breathing zoom" slider (0–20%, default 9%; 0% is a static 1.035) and the "Wallpaper breathing speed" slider (0.2–3.0×, default 1.0×; period = 30 seconds ÷ speed multiplier).
 - **Draggable, resizable mascot**: drag to move within the window, resize with the mouse wheel over the mascot (5% per step), or use the "Mascot size" slider (50–150%); position and size are remembered, and clicking to talk is preserved.

@@ -23,8 +23,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Qwen Code Skin Installer")]
 [assembly: AssemblyCompany("pdicctv (community project)")]
 [assembly: AssemblyCopyright("非官方社区项目")]
-[assembly: AssemblyVersion("2.0.1.0")]
-[assembly: AssemblyFileVersion("2.0.1.0")]
+[assembly: AssemblyVersion("2.0.2.0")]
+[assembly: AssemblyFileVersion("2.0.2.0")]
 
 namespace QwenCodeSkinInstaller
 {

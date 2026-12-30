@@ -23,5 +23,6 @@ node test-ui/run-ui-tests.cjs a11y
 - `fixture-prefs.html` — 滑杆快路径（只更新自身读数/CSS 变量，不重写面板）、持久化（localStorage + Cookie + 重载）、复选项/分段按钮/热键/重置/切主题、壁纸滤镜类（无模糊时不挂 filter）、环境粒子画布的开关与清空、浅色/深色主题对比度关键值。
 - `fixture-vault.html` — 同源 `/boot` 桩页通过真实 iframe 发回 vault 消息：首次导入与 `replaced:true` 的不同提示（严格布尔判断）、英文开场 `kickerEn/titleEn/lineEn`、语言重建后焦点、大小写 token 键过滤。
 - `fixture-drag.html` — 文件拖放仅在面板打开且目标位于 DIY 投放区时拦截；其他区域透传；拖入/离开/结束/关闭面板的 `.qs-dragover` 清理；DIY 内 drop 才真正发起 vault 导入。
+- `fixture-layout.html` — 复刻 Qwen Code Desktop 0.35.0 的紧凑侧栏/完整侧栏几何（720×480 与 1280×960）：紧凑侧栏下皮肤按钮收为图标圆形且不遮挡输入的 Workspace 选择器与 composer；完整侧栏下保留带文字的胶囊且不遮挡 composer。
 
 `contrast-calc.cjs` 是计算 WCAG 对比度的辅助脚本，用于核对浅色主题修正前后的关键颜色；不参与自动门禁。

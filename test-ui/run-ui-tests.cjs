@@ -866,8 +866,39 @@ async function testDrag(server) {
   } finally { await closePage(cdp); }
 }
 
-/* placeholder: further tests appended below */
-const TESTS = { selectors: testSelectors, a11y: testA11y, prefs: testPrefs, vault: testVault, drag: testDrag };
+/* ====================================================================== */
+/* F. Qwen 0.35.0 compact-sidebar dock layout (no host control overlap)    */
+/* ====================================================================== */
+async function testLayout(server) {
+  console.log('\n== F. Qwen 0.35.0 compact-sidebar dock layout ==');
+  const cdp = await newPage();
+  const collect = () => evaluate(cdp, `(() => {
+    const q = s => document.querySelector(s);
+    const r = el => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) }; };
+    const dock = q('#qwen-skin-dock'), label = dock && dock.querySelector('.qs-dock-label');
+    const ws = q('._workspaceSelectTrigger_104o3_2924'), comp = q('[data-web-shell-composer-content]'), root = q('[data-web-shell-root]');
+    const intr = (a, b) => !!(a && b && !(a.right <= b.x || a.x >= b.right || a.bottom <= b.y || a.y >= b.bottom));
+    const dr = r(dock), wr = r(ws), cr = r(comp);
+    return { vw: innerWidth, vh: innerHeight, compactAttr: !!(root && root.hasAttribute('data-compact-sidebar')), dock: dr, labelDisplay: label ? getComputedStyle(label).display : null, workspace: wr, composer: cr, overlapWorkspace: intr(dr, wr), overlapComposer: intr(dr, cr) };
+  })()`);
+  try {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 480, deviceScaleFactor: 1, mobile: false });
+    await goto(cdp, ORIGIN + '/fixture/fixture-layout.html');
+    await waitApp(cdp);
+    await sleep(180);
+    const narrow = await collect();
+    check('compact-sidebar (720px): narrow layout is active and the dock collapses to an icon-only circle', narrow.vw === 720 && narrow.compactAttr === true && narrow.labelDisplay === 'none' && narrow.dock.w <= 60 && narrow.dock.x <= 12, narrow);
+    check('compact-sidebar (720px): dock does not overlap the Workspace selector or composer content', narrow.overlapWorkspace === false && narrow.overlapComposer === false, narrow);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
+    await evaluate(cdp, "document.querySelector('[data-web-shell-root]').removeAttribute('data-compact-sidebar'); true");
+    await sleep(180);
+    const wide = await collect();
+    check('full sidebar (1280px): dock keeps the labelled pill', wide.compactAttr === false && wide.labelDisplay !== 'none' && wide.dock.w >= 90, wide);
+    check('full sidebar (1280px): dock does not overlap composer content', wide.overlapComposer === false, wide);
+  } finally { await closePage(cdp); }
+}
+
+const TESTS = { selectors: testSelectors, a11y: testA11y, prefs: testPrefs, vault: testVault, drag: testDrag, layout: testLayout };
 
 (async () => {
   if (!EDGE) {

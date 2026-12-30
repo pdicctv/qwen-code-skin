@@ -4,7 +4,7 @@
 
 # 千问大小姐 · Qwen Code 桌面换肤
 
-把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.33.1（Windows）** 的桌面皮肤。
+把 [NanmiCoder/qwen-skin-plugin](https://github.com/NanmiCoder/qwen-skin-plugin)（千问桌面皮肤插件，`.qianwen-skins` v1.1.0）的 7 套主题素材，移植成 **官方 Qwen Code Desktop 0.35.0（Windows）** 的桌面皮肤。
 
 官方 Qwen Code Desktop 仓库：[QwenLM/qwen-code](https://github.com/QwenLM/qwen-code)；安装包下载：[Qwen Code Desktop 最新版](https://github.com/QwenLM/qwen-code/releases/tag/desktop-latest)。
 
@@ -16,8 +16,8 @@
 - 7 套主题：帘影流光、青花星穹、云间茶会、赛博霓虹、落樱书阁、墨韵宣纸、暖金夜读。壁纸、开场立绘、Q 版头像和 Q 版 / 正比立绘均来自千问皮肤插件原素材；配色、角标、欢迎语、开场文案和挂件台词也取自原主题。左下角「皮肤」按钮的圆形头像现在正确显示当前主题的 Q 版立绘（修复了之前回退成壁纸裁切的问题）。宽幅开场图（帘影流光、青花星穹）改为全屏铺满并渐隐融入文案，不再显示为矩形卡片；开场标题不换行，底部跳过提示移回屏内。
 - 默认使用第一套「帘影流光」；点一套卡片立即换装，**当前选择会自动记住**（浏览器 Cookie，Qwen Code 每次重启换端口也不会丢）。
 - 面板右下角 **「切回原版外观」** 立即还原官方 UI；「皮肤」按钮会保留（若开启了「隐藏皮肤按钮」，切换后仍保持隐藏，用左侧 ✿ 图标或默认 `Ctrl + Shift + K` 重新开启）。
-- `Esc` 关闭面板。默认 `Ctrl + Shift + K` 可随时重新打开（文字输入框里也能用；可在「快捷键绑定」中改键）。
-- **快捷键绑定**：默认 `Ctrl + Shift + K` 换肤面板、`Ctrl + Shift + H` 隐藏 / 显示界面、`Ctrl + Shift + ~` 隐藏 / 显示 ✿（需先开启「隐藏皮肤按钮」）。面板底部「快捷键绑定」可逐项点击重绑：任意按键组合都可以（含单键、Shift 组合、带或不带 Ctrl/Alt/Win；被 Windows 系统占用的组合可能无法生效），单键会在全局生效（输入时也会触发）；与其它动作重复也允许保存，按下时会同时触发所有匹配的动作并给出提示；录制时按 `Esc` 取消。也可「恢复默认快捷键」；自定义键位会被记住。
+- `Esc` 关闭面板。默认 `Ctrl + Shift + K` 可随时重新打开（可在「快捷键绑定」中改键）。
+- **快捷键绑定**：默认 `Ctrl + Shift + K` 换肤面板、`Ctrl + Shift + H` 隐藏 / 显示界面、`Ctrl + Shift + ~` 隐藏 / 显示 ✿（需先开启「隐藏皮肤按钮」）。面板底部「快捷键绑定」可逐项点击重绑：任意按键组合都可以（Shift 组合、带或不带 Ctrl/Alt/Win；被 Windows 系统占用的组合可能无法生效）；与其它动作重复也允许保存，按下时会同时触发所有匹配的动作并给出提示；录制时按 `Esc` 取消。也可「恢复默认快捷键」；自定义键位会被记住。
 
 <img width="1190" height="253" alt="快捷键绑定面板" src="docs/images/keyboard-shortcuts.png" />
 
@@ -82,7 +82,7 @@
 | `test-vault-auth.cjs` | 自动校验：vault 的令牌、Host、Origin、Referer 检查，导入→删除往返（含 defaults 透传），畸形请求/端口占用/存储损坏与写盘失败保护，以及旧的 GET `/delete` 仍返回 404 |
 | `test-skinpack.cjs` | 自动校验：非 ASCII 皮肤名的回退 ID 唯一且稳定，普通 ASCII slug 不变 |
 | `locate.ps1` | 自动定位 Qwen Code Desktop 的 Web Shell（注册表卸载信息 + 常见安装目录） |
-| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.33.1，LF 换行），用作往返自检参考 |
+| `app-backup/index.html` | 修改前的官方原版 index.html（Qwen Code Desktop 0.35.0，LF 换行），用作往返自检参考 |
 | `validate.cjs` | 零依赖静态校验：JS 语法、CSS 括号、7 套主题素材引用、孤立素材 / 重复素材 / BOM 检查 |
 | `build.ps1` | 一键校验 → 可选安装 → 重建仓库上级目录的发布包 `qwen-code-skin.zip` 并打印字节数与 SHA-256 |
 | `installer/` | 一键安装器源码（C# WinForms）：内嵌皮肤 payload、`build-installer.ps1`、图标与 [说明](installer/README.md)；生成单文件 `QwenCodeSkin-Setup.exe`（输出到仓库外） |
@@ -90,7 +90,7 @@
 
 ## 安装 / 更新
 
-环境要求：**Windows 10/11**、已安装官方 **Qwen Code Desktop 0.33.1**。系统自带的 PowerShell 5.1 与 .NET Framework 4.x 即可。通常不需要管理员权限；如果 Qwen Code Desktop 装在受保护目录，或安装器提示无写入权限，请以管理员身份运行。
+环境要求：**Windows 10/11**、已安装官方 **Qwen Code Desktop 0.35.0**。系统自带的 PowerShell 5.1 与 .NET Framework 4.x 即可。通常不需要管理员权限；如果 Qwen Code Desktop 装在受保护目录，或安装器提示无写入权限，请以管理员身份运行。
 
 ### 方式一：一键安装器（推荐）
 
@@ -101,7 +101,7 @@
 
 补充说明：
 
-- 安装器是单文件离线程序（.NET Framework WinForms），内嵌安装脚本、皮肤代码和素材，不联网；再次运行可更新已有安装。当前最新 Release 为 **v2.0.1**。
+- 安装器是单文件离线程序（.NET Framework WinForms），内嵌安装脚本、皮肤代码和素材，不联网；再次运行可更新已有安装。当前最新 Release 为 **v2.0.2**。
 - exe 目前未做代码签名，Windows 首次运行可能弹出 SmartScreen 提示；请确认文件来自本仓库 Release，并用 `SHA256SUMS.txt` 核对 SHA-256。校验命令：`Get-FileHash .\QwenCodeSkin-Setup.exe -Algorithm SHA256`。
 - 如果 Qwen Code 正在运行而你没有勾选自动重启，安装器会先确认；「若 10 秒内未退出，自动强制结束旧进程」可能丢失未保存内容，默认关闭。
 - 安装器也提供「卸载（恢复原版）」；详见下方「卸载」一节。
@@ -162,7 +162,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Restart -Force
 也可以只跑 `node validate.cjs`。它会检查 `themes.js` 里 7 套主题的 `wallpaperImage / introImage / mascotImage / mascotFull`
 是否都存在、是否还有没被引用的素材、是否有内容重复的素材，以及 PowerShell 脚本是否带 UTF-8 BOM。
 `build.ps1` 优先使用 Qwen Code Desktop 自带的 Node，找不到时回退到 PATH 里的 `node`。
-`build.ps1` 在安装前还会自动运行 `test-skinpack.cjs`（DIY 皮肤 ID、英文开场字段与 token 校验）、`test-roundtrip.ps1`（真实 UTF-8 写盘的 HTML 注入/卸载 SHA-256 往返）、`test-install-recovery.ps1`（隔离 fixture 的安装崩溃恢复、回滚与令牌一致性，9 个场景）、`test-vault-auth.cjs`（vault 鉴权、响应头、素材/存储上限与写盘保护等 196 条断言）和 `test-ui/run-ui-tests.cjs`（无头 Edge/Chrome 的 112 条 UI 回归；找不到浏览器时自动跳过）；任何一步失败都不会继续安装。
+`build.ps1` 在安装前还会自动运行 `test-skinpack.cjs`（DIY 皮肤 ID、英文开场字段与 token 校验）、`test-roundtrip.ps1`（真实 UTF-8 写盘的 HTML 注入/卸载 SHA-256 往返）、`test-install-recovery.ps1`（隔离 fixture 的安装崩溃恢复、回滚与令牌一致性，9 个场景）、`test-vault-auth.cjs`（vault 鉴权、响应头、素材/存储上限与写盘保护等 196 条断言）和 `test-ui/run-ui-tests.cjs`（无头 Edge/Chrome 的 117 条 UI 回归；找不到浏览器时自动跳过）；任何一步失败都不会继续安装。
 
 ### 构建一键安装器
 
@@ -193,6 +193,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 
 ## 更新日志
 
+### v2.0.2（2026-12-30）
+
+- **Qwen Code Desktop 0.35.0 兼容**：适配新版 Web Shell（`index-BYw09THk.js` / `index-C1lCK60P.css`）；欢迎页 `data-welcome-header`、侧栏、输入框与消息气泡等稳定选择器在真实 0.35.0 页面实测继续生效；`app-backup/index.html` 同步为 0.35.0 未修改原版；宿主处于紧凑侧栏布局时皮肤按钮自动收成左下角圆形悬浮按钮，避开输入框底部的工作区选择器，完整侧栏布局仍保留带「皮肤」文字的胶囊按钮；安装提示、备份基线与文档目标版本更新为 0.35.0；UI 回归套件新增紧凑侧栏/完整侧栏停靠布局断言（112 → 117 条）。
+
+完整说明见 [v2.0.2 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.2)。
+
 ### v2.0.1（2026-12-29）
 
 #### 安全与可靠性
@@ -217,7 +223,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 - `test-skinpack.cjs`：**69** 条断言（英文开场字段保留与上限、ZIP 往返、大写 token 键与引号/反引号拒绝等）。
 - 新增 `test-install-recovery.ps1`：隔离 fixture 下 **9 个场景、20 次** `install.ps1` 调用，覆盖全新/重复安装、素材与 index/gz 各阶段硬崩溃、完整与不完整回滚、令牌恢复一致性、其他 AppRoot 保护。
 - 新增 `test-ui/run-ui-tests.cjs` 与 5 个隔离 HTML 夹具：无头 Edge / Chrome 的 **112** 条断言（欢迎页选择器、焦点陷阱、滑杆快路径、拖放范围、英文开场/替换提示、浅色对比度关键值、粒子与壁纸滤镜）；找不到浏览器时自动跳过。
-- 以上测试均已接入 `build.ps1`；一次完整校验（`build.ps1 -NoZip`）当前在本机约 1 分钟，**0 失败**。
+- 以上测试均已接入 `build.ps1`。
 
 完整说明见 [v2.0.1 Release](https://github.com/pdicctv/qwen-code-skin/releases/tag/v2.0.1)。
 
@@ -233,7 +239,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 
 #### 新功能与界面
 
-- **快捷键绑定完全放开**：面板底部新增「快捷键绑定」，可重绑「打开 / 关闭换肤面板」「隐藏 / 显示界面」「隐藏 / 显示 ✿」三个动作（默认 `Ctrl + Shift + K`、`Ctrl + Shift + H`、`Ctrl + Shift + ~`）。任意按键组合均可（单键、Shift、Ctrl / Alt / Win；被 Windows 系统占用的组合可能无法生效）；允许与其它动作重复，保存时会给出重复提示，按下时同时触发所有匹配动作；录制时按 `Esc` 取消，也可一键「恢复默认快捷键」；自定义键位会保存，界面提示同步更新。
+- **快捷键绑定完全放开**：面板底部新增「快捷键绑定」，可重绑「打开 / 关闭换肤面板」「隐藏 / 显示界面」「隐藏 / 显示 ✿」三个动作（默认 `Ctrl + Shift + K`、`Ctrl + Shift + H`、`Ctrl + Shift + ~`）。任意按键组合均可（Shift、Ctrl / Alt / Win 等；被 Windows 系统占用的组合可能无法生效）；允许与其它动作重复，保存时会给出重复提示，按下时同时触发所有匹配动作；录制时按 `Esc` 取消，也可一键「恢复默认快捷键」；自定义键位会保存，界面提示同步更新。
 - **✿ 隐藏热键与小贴士**：隐藏 ✿ 的默认快捷键改为 `Ctrl + Shift + ~`，仅在开启「隐藏皮肤按钮」后生效；勾选后设置项下方会显示当前按键的小贴士。
 - **背景呼吸可调**：新增「背景呼吸缩放」滑杆（0–20%，默认 9%；0% 为静态 1.035）和「背景呼吸速度」滑杆（0.2–3.0×，默认 1.0×；周期 = 30 秒 ÷ 速度倍数）。
 - **看板娘可拖动和缩放**：可直接拖动位置（限制在窗口内），在挂件上滚轮缩放（每档 5%），或用「看板娘大小」滑杆（50–150%）调整；位置和大小会被记住，点击说话保留。

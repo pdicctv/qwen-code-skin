@@ -1853,6 +1853,7 @@
     capturingHotkey = '';
     if (ui.dock) {
       ui.dock.setAttribute('aria-label', L('dockAria'));
+      ui.dock.title = L('dockAria');
       var dl = ui.dock.querySelector('.qs-dock-label');
       if (dl) dl.textContent = L('dockLabel');
     }
@@ -1912,6 +1913,7 @@
     dock.type = 'button';
     dock.id = 'qwen-skin-dock';
     dock.setAttribute('aria-label', L('dockAria'));
+    dock.title = L('dockAria');
     dock.innerHTML = '<span class="qs-dock-avatar"><img alt="" draggable="false"></span><span class="qs-dock-label">' + L('dockLabel') + '</span>';
     document.body.appendChild(dock);
     ui.dock = dock;

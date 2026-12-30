@@ -63,7 +63,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\make-icon.ps
 
 ## 安全加固（临时目录、ACL 与完整性校验）
 
-针对「安装器把内嵌脚本解压到 `%TEMP%` 后再执行，同用户进程可能在这个时间窗内篡改脚本；如果安装器恰好以管理员身份运行，就可能被用来提权」这一类审计风险，安装器（版本 2.0.1.0）做了以下处理：
+针对「安装器把内嵌脚本解压到 `%TEMP%` 后再执行，同用户进程可能在这个时间窗内篡改脚本；如果安装器恰好以管理员身份运行，就可能被用来提权」这一类审计风险，安装器（版本 2.0.2.0）做了以下处理：
 
 - **启动脚本不再落盘**：发给 PowerShell 的启动脚本只在内存中生成，通过 `powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand <Base64(UTF-16LE)>` 传入，临时目录里不会出现 `run-wrapper.ps1`。脚本语义不变：用绝对路径调用解压出来的 `install.ps1` / `uninstall.ps1`，传入 `-AppRoot`，按选项追加 `-Restart` / `-Force`，保留 `try/catch`、失败时把异常写到 stderr、`exit 0` / `exit 1`；stdout/stderr 仍按 UTF-8 流式读取并显示在日志里。
 - **每次运行一个随机目录**：`%TEMP%\QwenCodeSkinSetup-<12 位随机十六进制>`。目录创建并加固后、解压前会检查它为空；解压时用“仅新建”方式写文件，遇到已有同名文件会直接报错。
@@ -86,4 +86,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\make-icon.ps
 - **非管理员运行时的临时目录不是安全边界**：同用户进程在复核之后替换脚本无法防御（见上文「残留风险与边界」），但安装器本身也只有该用户的权限，不会因此提权。
 - **仅中文界面**：安装脚本输出也是中文；英文界面留待后续。
 - **依赖系统 PowerShell 5.1 与 .NET Framework 4.x**：Windows 10/11 默认具备；若被组策略限制 `ExecutionPolicy Bypass` 或 PowerShell 不可用，安装器会报错并在日志中显示。
-- 安装器不包含 Qwen Code Desktop 本身，只负责给已安装的 0.33.1 皮肤入口打补丁并部署皮肤资源。
+- 安装器不包含 Qwen Code Desktop 本身，只负责给已安装的 0.35.0 皮肤入口打补丁并部署皮肤资源。
