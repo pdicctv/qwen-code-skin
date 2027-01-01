@@ -127,6 +127,11 @@ async function newPage(browser) {
   await cdp.send('Page.bringToFront');
   try { await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (e) { /* older builds */ }
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
+  /* GitHub's Windows runners have Windows animations disabled, which makes
+   * the browser report prefers-reduced-motion: reduce and legitimately stops
+   * ambient particles.  Pin the media feature so canvas-draw assertions test
+   * the same motion-enabled path on CI and local machines. */
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   cdp.targetId = target.id;
   return cdp;
 }
