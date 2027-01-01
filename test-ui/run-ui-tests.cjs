@@ -6,7 +6,7 @@
  * - Never launches Qwen Code Desktop and never writes to the repo.
  *
  * Run:  node test-ui/run-ui-tests.cjs [filter]   (Node 22+, Edge or Chrome)
- * Filters: selectors a11y prefs vault drag   (default: all)
+ * Filters: selectors a11y prefs vault drag layout dock fallback   (default: all)
  */
 const http = require('http');
 const fs = require('fs');
@@ -173,6 +173,7 @@ const KEY = {
   panel: { key: 'K', code: 'KeyK', vk: 75, modifiers: 10 },       // Ctrl+Shift+K
   hideUI: { key: 'H', code: 'KeyH', vk: 72, modifiers: 10 },      // Ctrl+Shift+H
   blossom: { key: '~', code: 'Backquote', vk: 192, modifiers: 10 }, // Ctrl+Shift+~
+  dockReset: { key: 'R', code: 'KeyR', vk: 82, modifiers: 3 },     // Ctrl+Alt+R
   hotkeyJ: { key: 'J', code: 'KeyJ', vk: 74, modifiers: 10 }      // Ctrl+Shift+J
 };
 async function press(cdp, spec, wait = 40) {
@@ -357,8 +358,8 @@ async function testA11y(server) {
     // restore default hotkeys (Tab-bound Hide UI would otherwise intercept the trap tests)
     await q(`document.querySelector('[data-hotkey-reset]').click()`);
     await sleep(40);
-    const reset = await q(`(() => ({ hideUI: document.querySelector('[data-hotkey-action="hotkeyHideUI"]').textContent, panel: document.querySelector('[data-hotkey-action="hotkeyPanel"]').textContent, blossom: document.querySelector('[data-hotkey-action="hotkeyBlossom"]').textContent }))()`);
-    check('reset shortcuts restores defaults', reset.panel === 'Ctrl + Shift + K' && reset.hideUI === 'Ctrl + Shift + H' && reset.blossom === 'Ctrl + Shift + ~', reset);
+    const reset = await q(`(() => ({ hideUI: document.querySelector('[data-hotkey-action="hotkeyHideUI"]').textContent, panel: document.querySelector('[data-hotkey-action="hotkeyPanel"]').textContent, blossom: document.querySelector('[data-hotkey-action="hotkeyBlossom"]').textContent, dockReset: document.querySelector('[data-hotkey-action="hotkeyDockReset"]').textContent }))()`);
+    check('reset shortcuts restores defaults', reset.panel === 'Ctrl + Shift + K' && reset.hideUI === 'Ctrl + Shift + H' && reset.blossom === 'Ctrl + Shift + ~' && reset.dockReset === 'Ctrl + Alt + R', reset);
 
     // Escape closes and restores focus to the visible opener (host textarea)
     await press(cdp, KEY.escape, 80);
@@ -872,6 +873,7 @@ async function testDrag(server) {
 async function testLayout(server) {
   console.log('\n== F. Qwen 0.35.0 compact-sidebar dock layout ==');
   const cdp = await newPage();
+  const q = expr => evaluate(cdp, expr);
   const collect = () => evaluate(cdp, `(() => {
     const q = s => document.querySelector(s);
     const r = el => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) }; };
@@ -879,7 +881,8 @@ async function testLayout(server) {
     const ws = q('._workspaceSelectTrigger_104o3_2924'), comp = q('[data-web-shell-composer-content]'), root = q('[data-web-shell-root]');
     const intr = (a, b) => !!(a && b && !(a.right <= b.x || a.x >= b.right || a.bottom <= b.y || a.y >= b.bottom));
     const dr = r(dock), wr = r(ws), cr = r(comp);
-    return { vw: innerWidth, vh: innerHeight, compactAttr: !!(root && root.hasAttribute('data-compact-sidebar')), dock: dr, labelDisplay: label ? getComputedStyle(label).display : null, workspace: wr, composer: cr, overlapWorkspace: intr(dr, wr), overlapComposer: intr(dr, cr) };
+    var choice = q('[data-pref-choice="dockCompact"][aria-pressed="true"]');
+    return { vw: innerWidth, vh: innerHeight, compactAttr: !!(root && root.hasAttribute('data-compact-sidebar')), compactSetting: document.documentElement.getAttribute('data-qs-dock-compact'), compactChoice: choice ? choice.getAttribute('data-value') : null, dock: dr, labelDisplay: label ? getComputedStyle(label).display : null, workspace: wr, composer: cr, overlapWorkspace: intr(dr, wr), overlapComposer: intr(dr, cr) };
   })()`);
   try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 480, deviceScaleFactor: 1, mobile: false });
@@ -887,18 +890,302 @@ async function testLayout(server) {
     await waitApp(cdp);
     await sleep(180);
     const narrow = await collect();
-    check('compact-sidebar (720px): narrow layout is active and the dock collapses to an icon-only circle', narrow.vw === 720 && narrow.compactAttr === true && narrow.labelDisplay === 'none' && narrow.dock.w <= 60 && narrow.dock.x <= 12, narrow);
+    check('compact-sidebar (720px): narrow layout is active and the dock collapses to an icon-only circle at the old bottom-right spot', narrow.vw === 720 && narrow.compactAttr === true && narrow.labelDisplay === 'none' && narrow.dock.w <= 60 && narrow.vw - narrow.dock.right === 22 && narrow.vh - narrow.dock.bottom === 22, narrow);
     check('compact-sidebar (720px): dock does not overlap the Workspace selector or composer content', narrow.overlapWorkspace === false && narrow.overlapComposer === false, narrow);
+    await q(`document.getElementById('qwen-skin-dock').click(); true`);
+    await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
+    await q(`document.getElementById('qs-studio').open = true; true`);
+    await sleep(50);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="off"]').click(); true`);
+    await sleep(160);
+    const forcedStandard = await collect();
+    check('compact-sidebar (720px): panel "Always standard" restores the labelled pill at the old bottom-right spot', forcedStandard.compactSetting === 'off' && forcedStandard.compactChoice === 'off' && forcedStandard.labelDisplay !== 'none' && forcedStandard.dock.w >= 90 && forcedStandard.vw - forcedStandard.dock.right === 22, forcedStandard);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
+    await sleep(160);
+    const forcedCompact = await collect();
+    check('compact-sidebar (720px): panel "Always compact" forces the round icon button', forcedCompact.compactSetting === 'on' && forcedCompact.compactChoice === 'on' && forcedCompact.labelDisplay === 'none' && forcedCompact.dock.w <= 60 && forcedCompact.vw - forcedCompact.dock.right === 22, forcedCompact);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="auto"]').click(); true`);
+    await sleep(100);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
     await evaluate(cdp, "document.querySelector('[data-web-shell-root]').removeAttribute('data-compact-sidebar'); true");
     await sleep(180);
     const wide = await collect();
-    check('full sidebar (1280px): dock keeps the labelled pill', wide.compactAttr === false && wide.labelDisplay !== 'none' && wide.dock.w >= 90, wide);
+    check('full sidebar (1280px): dock keeps the labelled pill at the old bottom-right spot', wide.compactAttr === false && wide.labelDisplay !== 'none' && wide.dock.w >= 90 && wide.vw - wide.dock.right === 22, wide);
     check('full sidebar (1280px): dock does not overlap composer content', wide.overlapComposer === false, wide);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
+    await sleep(160);
+    const wideCompact = await collect();
+    check('full sidebar (1280px): panel "Always compact" also works without host compact mode', wideCompact.compactSetting === 'on' && wideCompact.compactChoice === 'on' && wideCompact.labelDisplay === 'none' && wideCompact.dock.w <= 60 && wideCompact.vw - wideCompact.dock.right === 22, wideCompact);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="off"]').click(); true`);
+    await sleep(160);
+    const wideStandard = await collect();
+    check('full sidebar (1280px): panel "Always standard" keeps the labelled pill', wideStandard.compactSetting === 'off' && wideStandard.compactChoice === 'off' && wideStandard.labelDisplay !== 'none' && wideStandard.dock.w >= 90 && wideStandard.vw - wideStandard.dock.right === 22, wideStandard);
   } finally { await closePage(cdp); }
 }
 
-const TESTS = { selectors: testSelectors, a11y: testA11y, prefs: testPrefs, vault: testVault, drag: testDrag, layout: testLayout };
+/* ====================================================================== */
+/* G. draggable / lockable skin dock                                      */
+/* ====================================================================== */
+async function testDock(server) {
+  console.log('\n== G. skin dock drag / lock / reset ==');
+  const cdp = await newPage();
+  const q = expr => evaluate(cdp, expr);
+  const mouseMove = async (x, y, down) => {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: down ? 'left' : 'none', buttons: down ? 1 : 0 });
+    await sleep(12);
+  };
+  const mouseClick = async (x, y) => {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+    await sleep(25);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(90);
+  };
+  const mouseDrag = async (x1, y1, x2, y2) => {
+    await mouseMove(x1, y1, false);
+    await sleep(280);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x1, y: y1, button: 'left', buttons: 1, clickCount: 1 });
+    await sleep(30);
+    for (let i = 1; i <= 6; i++) await mouseMove(x1 + (x2 - x1) * i / 6, y1 + (y2 - y1) * i / 6, true);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x2, y: y2, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(120);
+  };
+  const dockInfo = () => q(`(() => {
+    var d = document.getElementById('qwen-skin-dock'), r = d.getBoundingClientRect();
+    return {
+      x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+      right: Math.round(r.right), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight,
+      rightGap: Math.round(innerWidth - r.right), bottomGap: Math.round(innerHeight - r.bottom), locked: d.getAttribute('data-dock-locked'),
+      cursor: getComputedStyle(d).cursor, inlineLeft: d.style.left, inlineTop: d.style.top,
+      inlineBottom: d.style.bottom, inlineRight: d.style.right, modalHidden: document.getElementById('qwen-skin-modal').hidden,
+      lockOpacity: getComputedStyle(d.querySelector('.qs-dock-lock')).opacity
+    };
+  })()`);
+  const readPrefs = () => q(`(() => {
+    var local = null, cookie = null;
+    try { local = JSON.parse(localStorage.getItem('qwen-code-skin.prefs') || 'null'); } catch (e) {}
+    document.cookie.split('; ').forEach(function (part) {
+      var idx = part.indexOf('=');
+      if (idx > 0 && part.slice(0, idx) === 'qwen-code-skin.prefs') {
+        try { cookie = JSON.parse(decodeURIComponent(part.slice(idx + 1))); } catch (e) {}
+      }
+    });
+    return { local: local, cookie: cookie };
+  })()`);
+  try {
+    await goto(cdp, ORIGIN + '/fixture/fixture-prefs.html');
+    await waitApp(cdp);
+    await sleep(200);
+    await mouseMove(5, 5, false);
+    await sleep(120);
+    const initial = await dockInfo();
+    const controls = await q(`(() => ({
+      title: (document.querySelector('.qs-dock-settings-title') || {}).textContent,
+      compactButtons: document.querySelectorAll('[data-pref-choice="dockCompact"]').length,
+      lockInput: !!document.querySelector('[data-pref="dockLocked"]'),
+      resetButton: !!document.querySelector('[data-qs-action="reset-dock-position"]')
+    }))()`);
+    check('dock starts unlocked, draggable and at the old bottom-right spot', initial.locked === 'false' && initial.cursor === 'grab' && initial.rightGap === 22 && initial.bottomGap === 22 && initial.inlineLeft === '' && initial.inlineTop === '' && initial.modalHidden === true && initial.lockOpacity === '0', initial);
+    check('studio exposes compact / lock / reset dock controls', controls.title === '皮肤按钮' && controls.compactButtons === 3 && controls.lockInput === true && controls.resetButton === true, controls);
+    const lockBadge = await q(`(() => { var d = document.getElementById('qwen-skin-dock'), l = d.querySelector('.qs-dock-lock'); if (!l) return { present: false }; var dr = d.getBoundingClientRect(), lr = l.getBoundingClientRect(); return { present: true, w: Math.round(lr.width), h: Math.round(lr.height), rightOverflow: Math.round(lr.right - dr.right), topOverflow: Math.round(dr.top - lr.top), cx: lr.left + lr.width / 2, cy: lr.top + lr.height / 2 }; })()`);
+    check('dock has a small lock badge at its top-right corner', lockBadge.present === true && lockBadge.w >= 18 && lockBadge.w <= 24 && lockBadge.h >= 18 && lockBadge.h <= 24 && lockBadge.rightOverflow > 0 && lockBadge.topOverflow > 0, lockBadge);
+    await mouseMove(initial.x + initial.w / 2, initial.y + initial.h / 2, false);
+    await sleep(220);
+    const lockHover = await q(`(() => { var l = document.querySelector('#qwen-skin-dock .qs-dock-lock'), cs = getComputedStyle(l); return { opacity: cs.opacity, pointerEvents: cs.pointerEvents, transform: cs.transform }; })()`);
+    check('lock badge is hidden until the dock is hovered, then appears', Number(lockHover.opacity) >= 0.85 && lockHover.pointerEvents === 'auto' && lockHover.transform !== 'none', lockHover);
+    const lockHoverPos = await q(`(() => { var l = document.querySelector('#qwen-skin-dock .qs-dock-lock'), r = l.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; })()`);
+    await mouseMove(lockHoverPos.cx, lockHoverPos.cy, false);
+    await sleep(120);
+    await mouseClick(lockHoverPos.cx, lockHoverPos.cy);
+    await sleep(120);
+    const iconLocked = await q(`(() => { var d = document.getElementById('qwen-skin-dock'), l = d.querySelector('.qs-dock-lock'); return { locked: d.getAttribute('data-dock-locked'), checked: document.querySelector('[data-pref="dockLocked"]').checked, cursor: getComputedStyle(d).cursor, modalHidden: document.getElementById('qwen-skin-modal').hidden, tip: l.title, closedShackle: getComputedStyle(l.querySelector('.qs-dock-lock-closed')).display }; })()`);
+    check('clicking the lock badge locks the dock without opening the panel', iconLocked.locked === 'true' && iconLocked.checked === true && iconLocked.cursor === 'default' && iconLocked.modalHidden === true && iconLocked.tip === '解锁皮肤按钮位置' && iconLocked.closedShackle !== 'none', iconLocked);
+    const lockNow = await q(`(() => { var l = document.querySelector('#qwen-skin-dock .qs-dock-lock'), r = l.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; })()`);
+    await mouseMove(lockNow.cx, lockNow.cy, false);
+    await sleep(180);
+    await mouseClick(lockNow.cx, lockNow.cy);
+    await sleep(120);
+    const iconUnlocked = await q(`(() => { var d = document.getElementById('qwen-skin-dock'), l = d.querySelector('.qs-dock-lock'); return { locked: d.getAttribute('data-dock-locked'), checked: document.querySelector('[data-pref="dockLocked"]').checked, cursor: getComputedStyle(d).cursor, modalHidden: document.getElementById('qwen-skin-modal').hidden, tip: l.title, closedShackle: getComputedStyle(l.querySelector('.qs-dock-lock-closed')).display }; })()`);
+    check('clicking the lock badge again unlocks the dock', iconUnlocked.locked === 'false' && iconUnlocked.checked === false && iconUnlocked.cursor === 'grab' && iconUnlocked.modalHidden === true && iconUnlocked.tip === '锁定皮肤按钮位置' && iconUnlocked.closedShackle === 'none', iconUnlocked);
+
+    const cx = initial.x + initial.w / 2, cy = initial.y + initial.h / 2;
+    await mouseDrag(cx, cy, 300, 700);
+    await mouseMove(5, 5, false);
+    await sleep(280);
+    const moved = await dockInfo();
+    const savedX = parseInt(moved.inlineLeft, 10), savedY = parseInt(moved.inlineTop, 10);
+    check('dragging moves the dock and does not open the panel', moved.modalHidden === true && initial.x - moved.x > 200 && initial.y - moved.y > 20 && moved.inlineLeft !== '' && moved.inlineTop !== '' && moved.inlineBottom === 'auto' && moved.inlineRight === 'auto' && moved.lockOpacity === '0', { initial, moved });
+    check('after release the dock sits at its saved CSS coordinates', Number.isFinite(savedX) && Number.isFinite(savedY) && Math.abs(moved.x - savedX) <= 1 && Math.abs(moved.y - savedY) <= 1, { moved, savedX, savedY });
+    await sleep(260);
+    const saved = await readPrefs();
+    const savedPos = saved.local && saved.local.dockPos;
+    check('drag position persists to localStorage and cookie', !!(savedPos && savedPos.left === savedX && savedPos.top === savedY && saved.cookie && saved.cookie.dockPos && saved.cookie.dockPos.left === savedX && saved.cookie.dockPos.top === savedY), saved);
+
+    await goto(cdp, ORIGIN + '/fixture/fixture-prefs.html?keep=1');
+    await waitApp(cdp);
+    await sleep(220);
+    await mouseMove(5, 5, false);
+    await sleep(260);
+    const restored = await dockInfo();
+    check('dock position survives a reload', Math.abs(restored.x - savedX) <= 1 && Math.abs(restored.y - savedY) <= 1 && restored.inlineLeft !== '', restored);
+
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 500, height: 400, deviceScaleFactor: 1, mobile: false });
+    await sleep(220);
+    const clamped = await dockInfo();
+    check('dock stays inside the viewport when the window shrinks', clamped.x >= 4 && clamped.y >= 4 && clamped.right <= clamped.vw - 4 && clamped.bottom <= clamped.vh - 4, clamped);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
+    await sleep(220);
+    const regrown = await dockInfo();
+    check('dock returns to its saved position when the window grows again', Math.abs(regrown.x - savedX) <= 1 && Math.abs(regrown.y - savedY) <= 1, regrown);
+
+    await mouseMove(savedX + moved.w / 2, savedY + moved.h / 2, false);
+    await sleep(280);
+    await mouseClick(savedX + moved.w / 2, savedY + moved.h / 2);
+    await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
+    const opened = await q(`document.getElementById('qwen-skin-modal').hidden === false`);
+    check('a normal click still opens the panel', opened === true, opened);
+
+    await q(`document.getElementById('qs-studio').open = true; document.querySelector('[data-pref="dockLocked"]').click(); true`);
+    await sleep(110);
+    const locked = await q(`(() => { var d = document.getElementById('qwen-skin-dock'); return { locked: d.getAttribute('data-dock-locked'), checked: document.querySelector('[data-pref="dockLocked"]').checked, cursor: getComputedStyle(d).cursor }; })()`);
+    check('lock toggle locks the dock and updates its cursor', locked.locked === 'true' && locked.checked === true && locked.cursor === 'default', locked);
+    await q(`document.querySelector('#qwen-skin-modal .qs-close').click(); true`);
+    await sleep(100);
+    await mouseMove(5, 5, false);
+    await sleep(240);
+    const beforeLockedDrag = await dockInfo();
+    await mouseDrag(savedX + moved.w / 2, savedY + moved.h / 2, savedX - 180, savedY - 120);
+    await mouseMove(5, 5, false);
+    await sleep(240);
+    const afterLockedDrag = await dockInfo();
+    check('locked dock ignores drag attempts', afterLockedDrag.x === beforeLockedDrag.x && afterLockedDrag.y === beforeLockedDrag.y && afterLockedDrag.modalHidden === true, { beforeLockedDrag, afterLockedDrag });
+
+    await q(`document.getElementById('qwen-skin-dock').click(); true`);
+    await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
+    await sleep(60);
+    await q(`document.querySelector('[data-qs-action="reset-dock-position"]').click(); true`);
+    await sleep(260);
+    const reset = await readPrefs();
+    const resetStyle = await q(`(() => { var d = document.getElementById('qwen-skin-dock'); return { left: d.style.left, top: d.style.top, bottom: d.style.bottom }; })()`);
+    check('Reset position clears stored coordinates and inline styles', resetStyle.left === '' && resetStyle.top === '' && resetStyle.bottom === '' && !!reset.local && reset.local.dockPos === null && !!reset.cookie && reset.cookie.dockPos === null, { reset, resetStyle });
+    await q(`document.querySelector('#qwen-skin-modal .qs-close').click(); true`);
+    await sleep(80);
+    await mouseMove(5, 5, false);
+    await sleep(260);
+    const defaulted = await dockInfo();
+    check('after reset the dock returns to the old bottom-right spot', defaulted.rightGap === 22 && defaulted.bottomGap === 22, defaulted);
+
+    await mouseMove(defaulted.x + defaulted.w / 2, defaulted.y + defaulted.h / 2, false);
+    await sleep(220);
+    const unlockBadge = await q(`(() => { var l = document.querySelector('#qwen-skin-dock .qs-dock-lock'), r = l.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; })()`);
+    await mouseMove(unlockBadge.cx, unlockBadge.cy, false);
+    await sleep(180);
+    await mouseClick(unlockBadge.cx, unlockBadge.cy);
+    await sleep(120);
+    const unlockedForHotkey = await q(`document.getElementById('qwen-skin-dock').getAttribute('data-dock-locked')`);
+    await mouseDrag(defaulted.x + defaulted.w / 2, defaulted.y + defaulted.h / 2, 300, 700);
+    await mouseMove(5, 5, false);
+    await sleep(280);
+    const beforeHotkey = await dockInfo();
+    await press(cdp, KEY.dockReset, 140);
+    await mouseMove(5, 5, false);
+    await sleep(180);
+    const afterHotkey = await dockInfo();
+    const prefsHotkey = await readPrefs();
+    check('Ctrl+Alt+R resets the dock position to the old bottom-right spot', unlockedForHotkey === 'false' && beforeHotkey.x !== defaulted.x && afterHotkey.x === defaulted.x && afterHotkey.rightGap === 22 && afterHotkey.bottomGap === 22 && !!prefsHotkey.local && prefsHotkey.local.dockPos === null && prefsHotkey.local.hotkeyDockReset === 'Ctrl+Alt+KeyR', { unlockedForHotkey, beforeHotkey, afterHotkey, prefsHotkey });
+
+    await q(`document.getElementById('qwen-skin-dock').click(); true`);
+    await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
+    await sleep(80);
+    await q(`document.querySelector('[data-qs-action="reset-prefs"]').click(); true`);
+    await sleep(140);
+    const resetAll = await q(`(() => { var root = document.documentElement; var d = document.getElementById('qwen-skin-dock'); var choice = document.querySelector('[data-pref-choice="dockCompact"][aria-pressed="true"]'); return { compact: root.getAttribute('data-qs-dock-compact'), lockChecked: document.querySelector('[data-pref="dockLocked"]').checked, locked: d.getAttribute('data-dock-locked'), choice: choice && choice.getAttribute('data-value') }; })()`);
+    check('Reset to defaults restores dock compact / lock / position settings', resetAll.compact === 'auto' && resetAll.lockChecked === false && resetAll.locked === 'false' && resetAll.choice === 'auto', resetAll);
+    await q(`document.querySelector('#qs-toggle-skin').click(); true`);
+    await sleep(120);
+    await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
+    await sleep(160);
+    await q(`document.querySelector('#qwen-skin-modal .qs-close').click(); true`);
+    await sleep(100);
+    await mouseMove(5, 5, false);
+    await sleep(160);
+    const noSkinCompact = await q(`(() => { var root = document.documentElement, d = document.getElementById('qwen-skin-dock'), label = d.querySelector('.qs-dock-label'), r = d.getBoundingClientRect(); return { skin: root.classList.contains('qwen-skinned'), compact: root.getAttribute('data-qs-dock-compact'), labelDisplay: getComputedStyle(label).display, width: Math.round(r.width), rightGap: Math.round(innerWidth - r.right) }; })()`);
+    check('compact mode still works while the skin look is switched off', noSkinCompact.skin === false && noSkinCompact.compact === 'on' && noSkinCompact.labelDisplay === 'none' && noSkinCompact.width <= 60 && noSkinCompact.rightGap === 22, noSkinCompact);
+  } finally { await closePage(cdp); }
+}
+
+/* ====================================================================== */
+/* H. broken DIY images fall back to generic artwork                      */
+/* ====================================================================== */
+async function testFallback(server) {
+  console.log('\n== H. broken DIY images fall back to generic artwork ==');
+  const cdp = await newPage();
+  const q = expr => evaluate(cdp, expr);
+  const NS = 'qwen-code-skin-vault';
+  const tokens = {
+    '--ty-color-primary': '#3366cc', '--ty-text-theme': '#3366cc', '--ty-text-link': '#3366cc',
+    '--ty-background-base': '#221133', '--ty-background-card': '#332244', '--ty-background-menu': '#2b1d3a',
+    '--ty-background-capsule': '#3a2a4c', '--ty-background-input': '#2a1c3a',
+    '--ty-text-primary': '#f5f0ff', '--ty-text-secondary': '#d8cce8', '--ty-text-caption': '#b3a4c7', '--ty-text-on-inverse': '#101020',
+    '--ty-line-border': 'rgba(120,100,200,.24)', '--ty-line-capsule': 'rgba(120,100,200,.2)', '--ty-line-heavier': 'rgba(120,100,200,.46)'
+  };
+  const bad = 'data:image/png;base64,AAAA';
+  const broken = {
+    id: 'diy-broken', name: 'Broken Pack', ground: 'dark', accent: '#3366cc', tokens: tokens,
+    wallpaperSrc: bad, introSrc: bad, mascotSrc: bad, mascotFullSrc: bad,
+    particle: { type: 'stardust', colors: ['#aabbcc'], count: 20 },
+    intro: { style: 'veil', kicker: 'BROKEN', title: 'Broken Pack', line: 'Fallback test' }
+  };
+  const genericWall = '/assets/qwen-skin/themes/velvet-veil/wallpaper.jpg';
+  try {
+    await goto(cdp, ORIGIN + '/fixture/fixture-vault.html');
+    await waitApp(cdp);
+    await waitVaultReady(cdp, 'initial vault');
+    await postVault(cdp, { ns: NS, type: 'boot', deskLang: 'zh', skins: [] });
+    await postVault(cdp, { ns: NS, type: 'imported', id: 'diy-broken', name: 'Broken Pack', replaced: false, skins: [broken] });
+    await waitFor(cdp, `(() => { var i = document.querySelector('#qwen-skin-dock .qs-dock-avatar img'); return !!(i && /shared\\/mascot-chibi\\.png$/.test(i.getAttribute('src') || '') && i.complete && i.naturalWidth > 0); })()`, 5000, 'dock fallback image');
+    const fallback = await q(`(() => {
+      var root = document.documentElement;
+      var card = document.querySelector('[data-qs-theme="diy-broken"] .qs-theme-thumb');
+      var wp = document.querySelector('#qwen-skin-layer .qs-wallpaper');
+      var dock = document.querySelector('#qwen-skin-dock .qs-dock-avatar img');
+      return { theme: root.getAttribute('data-qwen-skin'), cardStyle: card ? card.getAttribute('style') : '', wpBg: getComputedStyle(wp).backgroundImage, dockSrc: dock.getAttribute('src'), dockNatural: dock.naturalWidth };
+    })()`);
+    check('broken DIY wallpaper card + layer use the generic fallback', fallback.theme === 'diy-broken' && fallback.cardStyle.indexOf(bad) !== -1 && fallback.cardStyle.indexOf(genericWall) !== -1 && fallback.wpBg.indexOf(bad) !== -1 && fallback.wpBg.indexOf(genericWall) !== -1, fallback);
+    check('broken DIY dock avatar falls back to the generic chibi image', /shared\/mascot-chibi\.png$/.test(fallback.dockSrc) && fallback.dockNatural > 0, fallback);
+
+    await q(`document.getElementById('qwen-skin-dock').click(); true`);
+    await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
+    await waitVaultReady(cdp, 'vault after openPanel');
+    await q(`document.getElementById('qs-studio').open = true; document.querySelector('[data-pref-choice="mascotMode"][data-value="chibi"]').click(); true`);
+    await waitFor(cdp, `(() => { var i = document.querySelector('#qwen-skin-mascot .qs-mascot-btn img'); return !!(i && /shared\\/mascot-chibi\\.png$/.test(i.getAttribute('src') || '') && i.complete && i.naturalWidth > 0); })()`, 4000, 'chibi mascot fallback');
+    const chibi = await q(`(() => { var m = document.getElementById('qwen-skin-mascot'), i = m.querySelector('.qs-mascot-btn img'); return { hidden: m.hidden, src: i.getAttribute('src'), natural: i.naturalWidth }; })()`);
+    check('failed DIY chibi mascot falls back to the generic chibi image', chibi.hidden === false && /shared\/mascot-chibi\.png$/.test(chibi.src) && chibi.natural > 0, chibi);
+
+    await q(`document.querySelector('[data-pref-choice="mascotMode"][data-value="fullbody"]').click(); true`);
+    await waitFor(cdp, `(() => { var i = document.querySelector('#qwen-skin-mascot .qs-mascot-btn img'); return !!(i && /shared\\/mascot-fullbody\\.png$/.test(i.getAttribute('src') || '') && i.complete && i.naturalWidth > 0); })()`, 4000, 'fullbody mascot fallback');
+    const fullbody = await q(`(() => { var m = document.getElementById('qwen-skin-mascot'), i = m.querySelector('.qs-mascot-btn img'); return { hidden: m.hidden, src: i.getAttribute('src'), natural: i.naturalWidth }; })()`);
+    check('failed DIY full-body mascot falls back to the generic full-body image', fullbody.hidden === false && /shared\/mascot-fullbody\.png$/.test(fullbody.src) && fullbody.natural > 0, fullbody);
+
+    await q(`document.querySelector('[data-qs-action="preview-intro"]').click(); true`);
+    await sleep(180);
+    await waitFor(cdp, `(() => { var i = document.querySelector('#qwen-skin-intro .qs-intro-art'); return !!(i && /shared\\/intro-velvet\\.jpg$/.test(i.getAttribute('src') || '') && i.complete && i.naturalWidth > 0); })()`, 4000, 'intro art fallback');
+    const intro = await q(`(() => { var i = document.querySelector('#qwen-skin-intro .qs-intro-art'), bg = document.querySelector('#qwen-skin-intro .qs-intro-bg'); return { hidden: document.getElementById('qwen-skin-intro').hidden, src: i.getAttribute('src'), natural: i.naturalWidth, bg: bg.style.backgroundImage }; })()`);
+    check('failed DIY intro art and backdrop use generic images', intro.hidden === false && /shared\/intro-velvet\.jpg$/.test(intro.src) && intro.natural > 0 && intro.bg.indexOf(bad) !== -1 && intro.bg.indexOf(genericWall) !== -1, intro);
+    await q(`document.getElementById('qwen-skin-intro').click(); true`);
+    await sleep(680);
+
+    const blank = Object.assign({}, broken, { id: 'diy-blank', name: 'Blank Pack', wallpaperSrc: '', introSrc: '', mascotSrc: '', mascotFullSrc: '' });
+    await postVault(cdp, { ns: NS, type: 'imported', id: 'diy-blank', name: 'Blank Pack', replaced: false, skins: [broken, blank] });
+    await sleep(220);
+    const blankProbe = await q(`(() => { var card = document.querySelector('[data-qs-theme="diy-blank"] .qs-theme-thumb'), wp = document.querySelector('#qwen-skin-layer .qs-wallpaper'); return { theme: document.documentElement.getAttribute('data-qwen-skin'), cardStyle: card ? card.getAttribute('style') : '', wpBg: getComputedStyle(wp).backgroundImage }; })()`);
+    check('DIY pack with no images also shows the generic wallpaper', blankProbe.theme === 'diy-blank' && blankProbe.cardStyle.indexOf(genericWall) !== -1 && blankProbe.wpBg.indexOf(genericWall) !== -1, blankProbe);
+    const brokenImgs = await q(`Array.from(document.querySelectorAll('#qwen-skin-dock img, #qwen-skin-mascot img, #qwen-skin-intro img.qs-intro-art')).filter(function (img) { return img.getAttribute('src') && img.complete && img.naturalWidth === 0; }).length`);
+    check('no dock / mascot / intro image remains broken after fallback', brokenImgs === 0, brokenImgs);
+  } finally { await closePage(cdp); }
+}
+
+const TESTS = { selectors: testSelectors, a11y: testA11y, prefs: testPrefs, vault: testVault, drag: testDrag, layout: testLayout, dock: testDock, fallback: testFallback };
 
 (async () => {
   if (!EDGE) {

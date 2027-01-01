@@ -23,8 +23,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Qwen Code Skin Installer")]
 [assembly: AssemblyCompany("pdicctv (community project)")]
 [assembly: AssemblyCopyright("非官方社区项目")]
-[assembly: AssemblyVersion("2.0.2.0")]
-[assembly: AssemblyFileVersion("2.0.2.0")]
+[assembly: AssemblyVersion("2.0.3.0")]
+[assembly: AssemblyFileVersion("2.0.3.0")]
 
 namespace QwenCodeSkinInstaller
 {
@@ -909,12 +909,16 @@ namespace QwenCodeSkinInstaller
         private bool _installMode;
         private bool _restartWanted;
         private bool _forceWanted;
+        private bool _fetchingUpdate;
+        private volatile bool _closeAfterCancel;
+        private CancellationTokenSource _onlineCancel;
 
         private TextBox _pathBox;
         private RoundedButton _browseButton;
         private RoundedButton _detectButton;
         private RoundedButton _installButton;
         private RoundedButton _uninstallButton;
+        private RoundedButton _onlineButton;
         private RoundedButton _closeButton;
         private CheckBox _restartCheck;
         private CheckBox _forceCheck;
@@ -1074,6 +1078,13 @@ namespace QwenCodeSkinInstaller
             _uninstallButton.Click += delegate { BeginOperation(false); };
             Controls.Add(_uninstallButton);
 
+            _onlineButton = new RoundedButton("在线获取最新版（联网）", UiPalette.Bg);
+            StyleSecondaryButton(_onlineButton, 196, 44);
+            _onlineButton.Location = new Point(424, 292);
+            _onlineButton.Font = Ui.MakeFont(9F, FontStyle.Regular);
+            _onlineButton.Click += delegate { BeginOnlineFetch(); };
+            Controls.Add(_onlineButton);
+
             _closeButton = new RoundedButton("关闭", UiPalette.Bg);
             _closeButton.Location = new Point(644, 292);
             _closeButton.Size = new Size(92, 44);
@@ -1086,7 +1097,7 @@ namespace QwenCodeSkinInstaller
             _closeButton.DisabledTextColor = Color.FromArgb(103, 91, 114);
             _closeButton.Font = Ui.MakeFont(9.5F, FontStyle.Regular);
             _closeButton.CornerRadius = 12;
-            _closeButton.Click += delegate { if (!_busy) Close(); };
+            _closeButton.Click += delegate { if (!_busy || _fetchingUpdate) Close(); };
             Controls.Add(_closeButton);
 
             _resultLabel = new Label();
@@ -1134,7 +1145,7 @@ namespace QwenCodeSkinInstaller
             _hintLabel.Size = new Size(712, 20);
             _hintLabel.AutoSize = false;
             _hintLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _hintLabel.Text = "安装完成后：点左下角「皮肤」按钮，或按默认 Ctrl + Shift + K 打开换肤面板。";
+            _hintLabel.Text = "「安装 / 更新皮肤」使用内置版本离线安装；「在线获取最新版」需联网，校验后由你确认启动；下载中可直接关闭窗口取消。";
             _hintLabel.Font = Ui.MakeFont(8.5F, FontStyle.Regular);
             _hintLabel.ForeColor = UiPalette.Muted;
             _hintLabel.BackColor = UiPalette.Bg;
@@ -1236,6 +1247,7 @@ namespace QwenCodeSkinInstaller
             }
             _installButton.Enabled = valid && !_busy;
             _uninstallButton.Enabled = valid && installed && !_busy;
+            _onlineButton.Enabled = !_busy;
             _browseButton.Enabled = !_busy;
             _detectButton.Enabled = !_busy;
         }
@@ -1311,6 +1323,8 @@ namespace QwenCodeSkinInstaller
             }
 
             _installMode = install;
+            _fetchingUpdate = false;
+            _closeAfterCancel = false;
             _restartWanted = _restartCheck.Checked;
             _forceWanted = _restartWanted && _forceCheck.Checked;
             _logBox.Clear();
@@ -1337,6 +1351,202 @@ namespace QwenCodeSkinInstaller
             Thread worker = new Thread(delegate() { DoOperation(root, install); });
             worker.IsBackground = true;
             worker.Start();
+        }
+
+        private static string CurrentInstallerVersion()
+        {
+            try
+            {
+                return Assembly.GetExecutingAssembly().GetName().Version.ToString();
+            }
+            catch
+            {
+                return "未知";
+            }
+        }
+
+        private static void CleanupOnlineWorkDir(string workDir)
+        {
+            if (String.IsNullOrEmpty(workDir)) return;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                WorkDirSecurity.CleanDirectory(workDir);
+                if (!Directory.Exists(workDir)) return;
+                Thread.Sleep(200);
+            }
+        }
+
+        private void BeginOnlineFetch()
+        {
+            if (_busy) return;
+            DisposeOnlineCancel();
+            _onlineCancel = new CancellationTokenSource();
+            CancellationToken cancellationToken = _onlineCancel.Token;
+            _fetchingUpdate = true;
+            _closeAfterCancel = false;
+            _logBox.Clear();
+            _installButton.Enabled = false;
+            _uninstallButton.Enabled = false;
+            SetBusy(true);
+            _closeButton.Enabled = true;
+            _progress.Kind = ProgressKind.Determinate;
+            _progress.Value = 0;
+            SetResult("正在读取 GitHub 最新 Release 信息…", UiPalette.Accent);
+            Log("开始在线获取最新版安装器（需要联网）；下载过程中可直接关闭窗口取消。");
+            Action<string> status = delegate(string message)
+            {
+                if (_closeAfterCancel) return;
+                SetResult(message, UiPalette.Accent);
+                Log(message);
+            };
+            Action<int> progress = delegate(int percent)
+            {
+                if (_closeAfterCancel) return;
+                SetProgressValue(percent);
+            };
+            Thread worker = new Thread(delegate()
+            {
+                string workDir = null;
+                try
+                {
+                    bool elevated = WorkDirSecurity.IsProcessElevated();
+                    workDir = WorkDirSecurity.CreateSecureDirectory(elevated);
+                    LatestInstaller installer = ReleaseFetcher.FetchLatestInstaller(workDir, status, progress, cancellationToken);
+                    BeginInvoke(new Action(delegate { FinishOnlineFetchSuccess(workDir, installer); }));
+                }
+                catch (Exception ex)
+                {
+                    CleanupOnlineWorkDir(workDir);
+                    if (_closeAfterCancel || cancellationToken.IsCancellationRequested)
+                    {
+                        try
+                        {
+                            BeginInvoke(new Action(delegate { FinishOnlineFetchCanceled(); }));
+                        }
+                        catch
+                        {
+                        }
+                        return;
+                    }
+                    string message = ex.Message;
+                    try
+                    {
+                        BeginInvoke(new Action(delegate { FinishOnlineFetchFailure(message); }));
+                    }
+                    catch
+                    {
+                    }
+                }
+            });
+            worker.IsBackground = true;
+            worker.Start();
+        }
+
+        private void FinishOnlineFetchSuccess(string workDir, LatestInstaller installer)
+        {
+            if (_closeAfterCancel)
+            {
+                CleanupOnlineWorkDir(workDir);
+                _fetchingUpdate = false;
+                _closeAfterCancel = false;
+                DisposeOnlineCancel();
+                SetBusy(false);
+                Close();
+                return;
+            }
+            _fetchingUpdate = false;
+            _closeAfterCancel = false;
+            DisposeOnlineCancel();
+            SetBusy(false);
+            _progress.Kind = ProgressKind.Determinate;
+            _progress.Value = 100;
+            string version = String.IsNullOrEmpty(installer.Version) ? "未知" : installer.Version;
+            Log("已下载并校验最新版安装器：" + installer.ReleaseTag + "，文件版本 " + version + "。");
+            SetResult("最新版安装器已下载并通过 SHA-256 校验", UiPalette.Good);
+            DialogResult answer = MessageBox.Show(this,
+                "已从 GitHub 下载并校验最新版安装器。\n\n"
+                + "GitHub Release：" + installer.ReleaseTag + "\n"
+                + "安装器版本：" + version + "\n"
+                + "当前离线安装器版本：" + CurrentInstallerVersion() + "\n\n"
+                + "是否启动最新版安装器？",
+                "在线获取成功", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer == DialogResult.Yes)
+            {
+                try
+                {
+                    ProcessStartInfo startInfo = new ProcessStartInfo(installer.FilePath);
+                    startInfo.UseShellExecute = true;
+                    startInfo.WorkingDirectory = workDir;
+                    Process.Start(startInfo);
+                }
+                catch (Exception ex)
+                {
+                    CleanupOnlineWorkDir(workDir);
+                    _progress.Value = 0;
+                    SetResult("在线获取失败 · 无法启动最新版安装器", UiPalette.Bad);
+                    Log("无法启动最新版安装器：" + ex.Message);
+                    MessageBox.Show(this,
+                        "无法启动下载的最新版安装器。\n\n" + ex.Message + "\n\n请改用离线安装，或稍后重试。",
+                        "启动失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                SetResult("已启动最新版安装器", UiPalette.Good);
+                Log("已启动最新版安装器。");
+                Close();
+                return;
+            }
+            CleanupOnlineWorkDir(workDir);
+            _progress.Value = 0;
+            SetResult("已取消启动最新版安装器 · 可继续离线安装", UiPalette.Muted);
+            Log("已取消启动下载的最新版安装器。");
+        }
+
+        private void FinishOnlineFetchFailure(string message)
+        {
+            if (_closeAfterCancel)
+            {
+                _fetchingUpdate = false;
+                _closeAfterCancel = false;
+                DisposeOnlineCancel();
+                SetBusy(false);
+                Close();
+                return;
+            }
+            _fetchingUpdate = false;
+            _closeAfterCancel = false;
+            DisposeOnlineCancel();
+            SetBusy(false);
+            _progress.Kind = ProgressKind.Determinate;
+            _progress.Value = 0;
+            SetResult("在线获取失败 · 可继续使用离线安装", UiPalette.Bad);
+            Log("在线获取失败：" + message);
+            MessageBox.Show(this,
+                "无法获取最新版安装器。\n\n" + message + "\n\n现在仍可使用「安装 / 更新皮肤」进行离线安装。",
+                "在线获取失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void FinishOnlineFetchCanceled()
+        {
+            _fetchingUpdate = false;
+            _closeAfterCancel = false;
+            DisposeOnlineCancel();
+            SetBusy(false);
+            _progress.Kind = ProgressKind.Determinate;
+            _progress.Value = 0;
+            SetResult("已取消在线获取", UiPalette.Muted);
+            Log("在线获取已取消。");
+            Close();
+        }
+
+        private void DisposeOnlineCancel()
+        {
+            CancellationTokenSource source = _onlineCancel;
+            _onlineCancel = null;
+            if (source != null)
+            {
+                try { source.Dispose(); }
+                catch { }
+            }
         }
 
         private void SetBusy(bool busy)
@@ -1693,6 +1903,24 @@ namespace QwenCodeSkinInstaller
         private void OnFormClosing(object sender, FormClosingEventArgs e)
         {
             if (!_busy) return;
+            if (_fetchingUpdate)
+            {
+                e.Cancel = true;
+                if (!_closeAfterCancel)
+                {
+                    _closeAfterCancel = true;
+                    _closeButton.Enabled = false;
+                    if (_onlineCancel != null)
+                    {
+                        try { _onlineCancel.Cancel(); }
+                        catch { }
+                    }
+                    ReleaseFetcher.AbortCurrentRequest();
+                    SetResult("正在取消在线获取，请稍候…", UiPalette.Accent);
+                    Log("正在取消在线获取并清理临时文件…");
+                }
+                return;
+            }
             e.Cancel = true;
             SetResult(_installMode ? "正在安装，请稍候完成后再关闭…" : "正在卸载，请稍候完成后再关闭…", UiPalette.Accent);
         }

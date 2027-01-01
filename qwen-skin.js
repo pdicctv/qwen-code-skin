@@ -12,6 +12,13 @@
   var PREF_KEY = 'qwen-code-skin.prefs';
   var DEFAULT_THEME = 'velvet-veil';
   var ASSET_ROOT = '/assets/qwen-skin/';
+  /* Generic imagery used whenever a DIY pack image is absent or fails to decode. */
+  var FALLBACK_ASSETS = {
+    wallpaper: ASSET_ROOT + 'themes/velvet-veil/wallpaper.jpg',
+    intro: ASSET_ROOT + 'shared/intro-velvet.jpg',
+    chibi: ASSET_ROOT + 'shared/mascot-chibi.png',
+    fullbody: ASSET_ROOT + 'shared/mascot-fullbody.png'
+  };
   var root = document.documentElement;
 
   /* UI language follows the host system locale: navigator.language starting
@@ -59,6 +66,15 @@
     deleteConfirm: ['确定删除自定义皮肤「{name}」吗？此操作会从本地皮肤仓库移除它，无法撤销。', 'Delete custom skin "{name}"? It will be removed from your local skin vault and this cannot be undone.'],
     studioTitle: ['动效与视觉精调', 'Motion & visual fine-tuning'],
     studioSub: ['开关 · 滑杆 · 开场 · 挂件', 'Toggles · sliders · intro · mascot'],
+    dockSettingsTitle: ['皮肤按钮', 'Skin button'],
+    segDockCompact: ['紧凑模式', 'Compact mode'],
+    optDockAuto: ['跟随宿主', 'Auto (host)'],
+    optDockCompact: ['始终紧凑', 'Always compact'],
+    optDockStandard: ['始终标准', 'Always standard'],
+    tgDockLocked: ['锁定皮肤按钮位置', 'Lock skin button position'],
+    dockUnlockTip: ['解锁皮肤按钮位置', 'Unlock skin button position'],
+    btnDockReset: ['还原位置', 'Reset position'],
+    dockHelp: ['紧凑模式只保留圆形头像。按住按钮可拖动；锁定后不能移动；「还原位置」会回到旧版的右下角位置。', 'Compact mode keeps only the round avatar. Drag the button to move it; locking prevents moving; "Reset position" returns it to the old bottom-right spot.'],
     previewIntroBtn: ['▶ 试播开场动画', '▶ Preview intro animation'],
     resetPrefsBtn: ['恢复默认参数', 'Reset to defaults'],
     tgClick: ['点击鼠标特效', 'Click sparkles'],
@@ -66,13 +82,14 @@
     tgParallax: ['2.5D 视差与呼吸活感', '2.5D parallax & breathing motion'],
     tgIntro: ['启动全屏开场动画', 'Full-screen intro on startup'],
     tgHideUI: ['隐藏界面（专注模式）<kbd class="qs-toggle-key" data-hotkey-display="hotkeyHideUI"></kbd>', 'Hide interface (focus mode)<kbd class="qs-toggle-key" data-hotkey-display="hotkeyHideUI"></kbd>'],
-    tgHideDock: ['隐藏左下角「皮肤」按钮', 'Hide the bottom-left "Skin" button'],
+    tgHideDock: ['隐藏「皮肤」按钮', 'Hide the "Skin" button'],
     hideDockTip: ['小贴士：按 {keys} 可隐藏 / 显示 ✿ 图标', 'Tip: press {keys} to hide / show the ✿ icon'],
     hotkeysTitle: ['快捷键绑定', 'Keyboard shortcuts'],
     hotkeysSub: ['点击按键即可重绑', 'Click a key combo to rebind'],
     hkPanel: ['打开 / 关闭换肤面板', 'Open / close skin panel'],
     hkHideUI: ['隐藏 / 显示界面（专注模式）', 'Hide / show interface (focus mode)'],
     hkBlossom: ['隐藏 / 显示 ✿ 图标（需开启「隐藏皮肤按钮」）', 'Hide / show the ✿ icon (requires "Hide Skin button")'],
+    hkDockReset: ['还原皮肤按钮位置', 'Reset skin button position'],
     hkReset: ['恢复默认快捷键', 'Reset shortcuts'],
     hkRecording: ['请按新快捷键…', 'Press a shortcut…'],
     hkHelp: ['点击右侧按键可重新绑定；任意按键均可（单键会全局生效），重复组合会同时触发；按 Esc 取消。', 'Click a key combo to rebind; any key works (single keys act globally), duplicate combos fire all matching actions; press Esc to cancel.'],
@@ -273,12 +290,15 @@
     radiusStyle: 'soft', mascotMode: 'none', mascotOpacity: 90, mascotScale: 100, mascotRight: 18, mascotBottom: 86,
     particlesEnabled: true, clickEffects: true, parallaxEnabled: true,
     introEnabled: true, introFrequency: 'session', hideUI: false, hideDock: false, hideBlossom: false,
-    hotkeyPanel: 'Ctrl+Shift+KeyK', hotkeyHideUI: 'Ctrl+Shift+KeyH', hotkeyBlossom: 'Ctrl+Shift+Backquote'
+    dockCompact: 'auto', dockLocked: false, dockPos: null,
+    hotkeyPanel: 'Ctrl+Shift+KeyK', hotkeyHideUI: 'Ctrl+Shift+KeyH', hotkeyBlossom: 'Ctrl+Shift+Backquote',
+    hotkeyDockReset: 'Ctrl+Alt+KeyR'
   };
   var HOTKEY_ACTIONS = [
     ['hotkeyPanel', 'hkPanel'],
     ['hotkeyHideUI', 'hkHideUI'],
-    ['hotkeyBlossom', 'hkBlossom']
+    ['hotkeyBlossom', 'hkBlossom'],
+    ['hotkeyDockReset', 'hkDockReset']
   ];
   var capturingHotkey = '';
   function isHotkeyCode(code) {
@@ -459,8 +479,8 @@
   function themeMascot(t, mode) {
     var full = mode === 'fullbody';
     if (t.custom) {
-      if (full) return t.mascotFullSrc || t.mascotSrc || themeWallpaper(t);
-      return t.mascotSrc || t.mascotFullSrc || themeWallpaper(t);
+      if (full) return t.mascotFullSrc || t.mascotSrc || FALLBACK_ASSETS.fullbody;
+      return t.mascotSrc || t.mascotFullSrc || FALLBACK_ASSETS.chibi;
     }
     if (full) {
       if (t.mascotFullSrc) return t.mascotFullSrc;
@@ -473,8 +493,35 @@
   }
   function themeThumbStyle(t) {
     var src = themeWallpaper(t);
-    if (src) return 'background-image:url(&quot;' + esc(src) + '&quot;)';
+    var stack = cssBackgroundStack(src, FALLBACK_ASSETS.wallpaper);
+    if (stack) return 'background-image:' + esc(stack);
     return 'background-image:linear-gradient(135deg,var(--ty-background-base),var(--ty-color-primary))';
+  }
+  function cssImageUrl(src) {
+    return 'url("' + String(src).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '")';
+  }
+  function cssBackgroundStack(primary, fallback) {
+    var layers = [];
+    if (primary) layers.push(cssImageUrl(primary));
+    if (fallback && fallback !== primary) layers.push(cssImageUrl(fallback));
+    return layers.join(', ');
+  }
+  /* <img> elements need an error fallback; a layer stack in CSS takes care of
+   * the wallpaper, intro backdrop and theme-card thumbnails.  The sequence
+   * guard keeps an error from an older, replaced image source out. */
+  function setImageWithFallback(img, primary, fallback) {
+    if (!img) return;
+    img._qsImageSeq = (img._qsImageSeq || 0) + 1;
+    var seq = img._qsImageSeq;
+    img.onerror = function () {
+      if (img._qsImageSeq !== seq) return;
+      if (!primary || img.getAttribute('src') !== primary) return;
+      if (fallback && fallback !== primary) img.src = fallback;
+      else img.removeAttribute('src');
+    };
+    if (primary) img.src = primary;
+    else if (fallback) img.src = fallback;
+    else img.removeAttribute('src');
   }
   /* Persisted preferences come from a cookie that any same-host page or a
    * devtools edit can forge, so every value is re-validated on load (and
@@ -489,11 +536,22 @@
   var PREF_ENUMS = {
     radiusStyle: ['soft', 'balanced', 'sharp'],
     mascotMode: ['none', 'chibi', 'fullbody'],
-    introFrequency: ['session', 'daily', 'always']
+    introFrequency: ['session', 'daily', 'always'],
+    dockCompact: ['auto', 'on', 'off']
   };
   var MASCOT_MARGIN = 4;
   function validatePref(key, value) {
     var def = DEFAULT_PREFS[key];
+    if (key === 'dockPos') {
+      if (value === null) return null;
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+      if (typeof value.left !== 'number' || !isFinite(value.left) ||
+          typeof value.top !== 'number' || !isFinite(value.top)) return null;
+      return {
+        left: Math.max(0, Math.min(100000, Math.round(value.left))),
+        top: Math.max(0, Math.min(100000, Math.round(value.top)))
+      };
+    }
     if (typeof def === 'number') {
       if (typeof value !== 'number' || !isFinite(value)) return def;
       if (key === 'mascotRight' || key === 'mascotBottom') {
@@ -869,6 +927,8 @@
   var introPlaying = false, introTimer = 0, introOutTimer = 0;
   var mascotLineIndex = -1, mascotTimer = 0;
   var mascotDrag = null, mascotDraggedAt = 0;
+  var dockDrag = null, dockDraggedAt = 0;
+  var DOCK_MARGIN = 4;
 
   function syncHideUI() {
     var hidden = !!(state.enabled && prefs.hideUI);
@@ -916,12 +976,14 @@
     Object.keys(PREF_STYLE_APPLIERS).forEach(applyStylePref);
     root.setAttribute('data-qs-radius', prefs.radiusStyle);
     root.setAttribute('data-qs-mascot', prefs.mascotMode);
+    root.setAttribute('data-qs-dock-compact', prefs.dockCompact || 'auto');
     root.classList.toggle('qs-no-click', !prefs.clickEffects);
     root.classList.toggle('qs-no-parallax', !prefs.parallaxEnabled);
     root.classList.toggle('qs-no-intro', !prefs.introEnabled);
     root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
     root.classList.toggle('qs-hide-blossom', !!prefs.hideBlossom);
     syncHideUI();
+    syncDock();
     syncMascot();
     if (ui.modal) syncPrefsUI();
     if (motion.ready) {
@@ -1063,7 +1125,10 @@
     ui.mascot.hidden = !state.enabled || mode === 'none';
     ui.mascot.setAttribute('data-mode', mode);
     var img = ui.mascot.querySelector('.qs-mascot-btn img');
-    if (img) img.src = themeMascot(t, mode);
+    if (img) {
+      setImageWithFallback(img, themeMascot(t, mode),
+        mode === 'fullbody' ? FALLBACK_ASSETS.fullbody : FALLBACK_ASSETS.chibi);
+    }
     if (!ui.mascot.classList.contains('qs-mascot-speaking')) ui.mascot.classList.remove('qs-mascot-speaking');
     applyMascotPosition();
   }
@@ -1087,6 +1152,99 @@
     }
     root.style.setProperty('--qs-mascot-r', Math.round(r) + 'px');
     root.style.setProperty('--qs-mascot-b', Math.round(b) + 'px');
+  }
+
+  function applyDockPosition() {
+    if (!ui.dock) return;
+    if (dockDrag && dockDrag.moved) return;
+    var pos = prefs.dockPos;
+    if (!pos) {
+      ui.dock.style.left = '';
+      ui.dock.style.top = '';
+      ui.dock.style.bottom = '';
+      ui.dock.style.right = '';
+      return;
+    }
+    var rect = ui.dock.getBoundingClientRect();
+    /* Hidden dock (hideDock) has no box yet; the stored position is applied
+     * again by syncDock() as soon as the dock is shown. */
+    if (!rect.width || !rect.height) return;
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 800;
+    var maxLeft = Math.max(DOCK_MARGIN, vw - rect.width - DOCK_MARGIN);
+    var maxTop = Math.max(DOCK_MARGIN, vh - rect.height - DOCK_MARGIN);
+    var left = Math.min(Math.max(Number(pos.left) || 0, DOCK_MARGIN), maxLeft);
+    var top = Math.min(Math.max(Number(pos.top) || 0, DOCK_MARGIN), maxTop);
+    ui.dock.style.left = Math.round(left) + 'px';
+    ui.dock.style.top = Math.round(top) + 'px';
+    ui.dock.style.bottom = 'auto';
+    ui.dock.style.right = 'auto';
+  }
+
+  function syncDock() {
+    if (!ui.dock) return;
+    var locked = !!prefs.dockLocked;
+    ui.dock.setAttribute('data-dock-locked', locked ? 'true' : 'false');
+    var lockEl = ui.dock.querySelector('.qs-dock-lock');
+    if (lockEl) lockEl.title = locked ? L('dockUnlockTip') : L('tgDockLocked');
+    applyDockPosition();
+  }
+
+  function onDockPointerDown(e) {
+    if (!ui.dock || prefs.dockLocked || (e.button !== undefined && e.button !== 0)) return;
+    var rect = ui.dock.getBoundingClientRect();
+    dockDrag = {
+      pointerId: e.pointerId, dock: ui.dock, startX: e.clientX, startY: e.clientY,
+      startLeft: rect.left, startTop: rect.top, width: rect.width, height: rect.height,
+      moved: false, lastLeft: rect.left, lastTop: rect.top
+    };
+    try {
+      if (ui.dock.setPointerCapture && e.pointerId !== undefined) ui.dock.setPointerCapture(e.pointerId);
+    } catch (err) { /* pointer capture is optional */ }
+  }
+
+  function onDockPointerMove(e) {
+    if (!dockDrag || e.pointerId !== dockDrag.pointerId) return;
+    var dx = e.clientX - dockDrag.startX;
+    var dy = e.clientY - dockDrag.startY;
+    if (!dockDrag.moved) {
+      if (Math.abs(dx) + Math.abs(dy) < 5) return;
+      dockDrag.moved = true;
+      if (ui.dock) ui.dock.classList.add('qs-dock-dragging');
+    }
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 800;
+    var maxLeft = Math.max(DOCK_MARGIN, vw - dockDrag.width - DOCK_MARGIN);
+    var maxTop = Math.max(DOCK_MARGIN, vh - dockDrag.height - DOCK_MARGIN);
+    var left = Math.min(Math.max(dockDrag.startLeft + dx, DOCK_MARGIN), maxLeft);
+    var top = Math.min(Math.max(dockDrag.startTop + dy, DOCK_MARGIN), maxTop);
+    dockDrag.lastLeft = left;
+    dockDrag.lastTop = top;
+    if (ui.dock) {
+      ui.dock.style.left = Math.round(left) + 'px';
+      ui.dock.style.top = Math.round(top) + 'px';
+      ui.dock.style.bottom = 'auto';
+      ui.dock.style.right = 'auto';
+    }
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function onDockPointerUp(e) {
+    if (!dockDrag || e.pointerId !== dockDrag.pointerId) return;
+    var d = dockDrag;
+    dockDrag = null;
+    if (ui.dock) ui.dock.classList.remove('qs-dock-dragging');
+    try {
+      if (d.dock && d.dock.releasePointerCapture && d.pointerId !== undefined &&
+          d.dock.hasPointerCapture && d.dock.hasPointerCapture(d.pointerId)) {
+        d.dock.releasePointerCapture(d.pointerId);
+      }
+    } catch (err) { /* ignore */ }
+    if (!d.moved) return;
+    prefs.dockPos = { left: Math.round(d.lastLeft), top: Math.round(d.lastTop) };
+    dockDraggedAt = Date.now();
+    savePrefsSoon();
+    applyDockPosition();
   }
 
   function onMascotPointerDown(e) {
@@ -1207,13 +1365,14 @@
     ui.intro.querySelector('.qs-intro-subtitle').textContent = intro.subtitle || 'LADY QWEN HAS ARRIVED';
     ui.intro.querySelector('.qs-intro-line').textContent = introLine;
     var art = ui.intro.querySelector('.qs-intro-art');
-    art.src = themeIntro(t);
     ui.intro.classList.toggle('qs-intro-wide', t.id === 'velvet-veil' || t.id === 'porcelain-starlight');
     art.onload = function () {
       ui.intro.classList.toggle('qs-intro-wide', art.naturalWidth > art.naturalHeight * 1.08);
     };
+    setImageWithFallback(art, themeIntro(t), FALLBACK_ASSETS.intro);
     var introWall = themeWallpaper(t);
-    ui.intro.querySelector('.qs-intro-bg').style.backgroundImage = introWall ? 'url("' + introWall + '")' : '';
+    ui.intro.querySelector('.qs-intro-bg').style.backgroundImage =
+      cssBackgroundStack(introWall, FALLBACK_ASSETS.wallpaper);
     window.clearTimeout(introTimer);
     window.clearTimeout(introOutTimer);
     ui.intro.hidden = false;
@@ -1261,6 +1420,19 @@
       });
       h += '</div></div>';
     });
+    h += '<div class="qs-dock-settings">' +
+      '<div class="qs-dock-settings-title">' + L('dockSettingsTitle') + '</div>' +
+      '<div class="qs-seg-row"><span>' + L('segDockCompact') + '</span><div class="qs-seg">';
+    [['auto', L('optDockAuto')], ['on', L('optDockCompact')], ['off', L('optDockStandard')]].forEach(function (opt) {
+      h += '<button type="button" data-pref-choice="dockCompact" data-value="' + opt[0] + '">' + opt[1] + '</button>';
+    });
+    h += '</div></div>' +
+      '<div class="qs-dock-settings-actions">' +
+        '<label class="qs-toggle"><input type="checkbox" data-pref="dockLocked"><span>' + L('tgDockLocked') + '</span></label>' +
+        '<button type="button" class="qs-btn" data-qs-action="reset-dock-position">' + L('btnDockReset') + '</button>' +
+      '</div>' +
+      '<p class="qs-dock-help">' + L('dockHelp') + '</p>' +
+    '</div>';
     h += '<div class="qs-studio-actions"><button type="button" class="qs-btn" data-qs-action="preview-intro">' + L('previewIntroBtn') + '</button>' +
       '<button type="button" class="qs-btn" data-qs-action="reset-prefs">' + L('resetPrefsBtn') + '</button></div>' +
       '</div></details>';
@@ -1372,12 +1544,12 @@
       var wp = ui.layer.querySelector('.qs-wallpaper');
       if (wp) {
         var wall = themeWallpaper(t);
-        wp.style.backgroundImage = wall ? 'url("' + wall + '")' : '';
+        wp.style.backgroundImage = cssBackgroundStack(wall, FALLBACK_ASSETS.wallpaper);
       }
     }
     if (ui.dock) {
       var img = ui.dock.querySelector('.qs-dock-avatar img');
-      if (img) img.src = themeMascot(t, 'chibi');
+      if (img) setImageWithFallback(img, themeMascot(t, 'chibi'), FALLBACK_ASSETS.chibi);
     }
     mascotLineIndex = -1;
     applyPrefs();
@@ -1398,6 +1570,7 @@
     syncHideUI();
     root.classList.toggle('qs-hide-dock', !!prefs.hideDock);
     root.classList.toggle('qs-hide-blossom', !!prefs.hideBlossom);
+    syncDock();
     syncMascot();
     syncAmbient(true);
     refreshPicker();
@@ -1856,6 +2029,7 @@
       ui.dock.title = L('dockAria');
       var dl = ui.dock.querySelector('.qs-dock-label');
       if (dl) dl.textContent = L('dockLabel');
+      syncDock();
     }
     syncQuickTip();
     if (ui.hideHint) {
@@ -1914,10 +2088,38 @@
     dock.id = 'qwen-skin-dock';
     dock.setAttribute('aria-label', L('dockAria'));
     dock.title = L('dockAria');
-    dock.innerHTML = '<span class="qs-dock-avatar"><img alt="" draggable="false"></span><span class="qs-dock-label">' + L('dockLabel') + '</span>';
+    dock.innerHTML = '<span class="qs-dock-avatar"><img alt="" draggable="false"></span>' +
+      '<span class="qs-dock-label">' + L('dockLabel') + '</span>' +
+      '<span class="qs-dock-lock" data-qs-dock-lock="1" aria-hidden="true">' +
+        '<svg viewBox="0 0 16 16" focusable="false">' +
+          '<path class="qs-dock-lock-open" d="M5.2 7.2V5.4a2.8 2.8 0 0 1 5.3-1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<path class="qs-dock-lock-closed" d="M5.2 7.2V5.2a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<rect x="3.2" y="6.9" width="9.6" height="6.2" rx="1.7" fill="currentColor"/>' +
+        '</svg>' +
+      '</span>';
     document.body.appendChild(dock);
     ui.dock = dock;
-    dock.addEventListener('click', function (e) { e.preventDefault(); openPanel(); });
+    dock.setAttribute('data-dock-locked', prefs.dockLocked ? 'true' : 'false');
+    var dockLock = dock.querySelector('.qs-dock-lock');
+    if (dockLock) {
+      dockLock.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      dockLock.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setPref('dockLocked', !prefs.dockLocked);
+      });
+    }
+    dock.addEventListener('pointerdown', onDockPointerDown);
+    dock.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (Date.now() - dockDraggedAt < 350) return;
+      openPanel();
+    });
+    window.addEventListener('pointermove', onDockPointerMove, { passive: false });
+    window.addEventListener('pointerup', onDockPointerUp);
+    window.addEventListener('pointercancel', onDockPointerUp);
+    window.addEventListener('resize', applyDockPosition);
+    syncDock();
 
     /* ---- left-rail launcher (icon only) shown when the dock is hidden ---- */
     var quick = document.createElement('button');
@@ -2034,6 +2236,7 @@
         var action = actionEl.getAttribute('data-qs-action');
         if (action === 'preview-intro') { closePanel(); playIntro(true); return; }
         if (action === 'reset-prefs') { resetPrefs(); return; }
+        if (action === 'reset-dock-position') { e.preventDefault(); setPref('dockPos', null); return; }
         if (action === 'pick-import') {
           if (ui.fileInput) { ui.fileInput.value = ''; ui.fileInput.click(); }
           return;
@@ -2132,6 +2335,11 @@
       if (prefs.hideDock && hotkeyMatches(prefs.hotkeyBlossom, e)) {
         e.preventDefault(); e.stopImmediatePropagation();
         if (!e.repeat) setPref('hideBlossom', !prefs.hideBlossom);
+        matchedHotkey = true;
+      }
+      if (hotkeyMatches(prefs.hotkeyDockReset, e)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!e.repeat) setPref('dockPos', null);
         matchedHotkey = true;
       }
       if (matchedHotkey) return;

@@ -442,7 +442,7 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 /* ---------- skin dock + picker ----------------------------------------- */
 #qwen-skin-dock {
   position: fixed;
-  left: 66px;
+  right: 22px;
   bottom: 22px;
   z-index: 40;
   display: flex;
@@ -458,10 +458,14 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
   box-shadow: 0 9px 30px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .13);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
   backdrop-filter: blur(18px) saturate(1.3);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 #qwen-skin-dock:hover { transform: translateY(-2px); border-color: var(--ty-text-theme, #ffa7bf); box-shadow: 0 12px 36px rgba(0, 0, 0, .45), 0 0 22px color-mix(in srgb, var(--ty-color-primary, #f58fab) 26%, transparent); }
+#qwen-skin-dock.qs-dock-dragging { transform: none !important; transition: none !important; cursor: grabbing !important; }
+#qwen-skin-dock[data-dock-locked="true"] { cursor: default; }
+#qwen-skin-dock[data-dock-locked="true"]:hover { transform: none; }
 #qwen-skin-dock:focus-visible { outline: 2px solid var(--ty-text-theme, #ffa7bf); outline-offset: 3px; }
 #qwen-skin-dock .qs-dock-avatar {
   width: 44px; height: 44px; flex: 0 0 44px; display: block;
@@ -471,6 +475,51 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
 }
 #qwen-skin-dock .qs-dock-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.45); transform-origin: 50% 4%; }
 #qwen-skin-dock .qs-dock-label { line-height: 1; }
+#qwen-skin-dock .qs-dock-lock {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 3;
+  width: 21px;
+  height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ty-text-theme, #ffa7bf) 55%, transparent);
+  background: color-mix(in srgb, var(--ty-background-card, #261a34) 94%, transparent);
+  color: var(--ty-text-secondary, #dcc6d4);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .12);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(.82);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease, background .18s ease, color .18s ease, border-color .18s ease;
+}
+#qwen-skin-dock:hover .qs-dock-lock,
+#qwen-skin-dock:focus-visible .qs-dock-lock {
+  opacity: .92;
+  transform: scale(1);
+  pointer-events: auto;
+}
+#qwen-skin-dock .qs-dock-lock:hover {
+  opacity: 1;
+  transform: scale(1.1);
+  border-color: var(--ty-text-theme, #ffa7bf);
+  color: var(--ty-text-theme, #ffa7bf);
+}
+#qwen-skin-dock .qs-dock-lock svg { display: block; width: 12px; height: 12px; }
+#qwen-skin-dock .qs-dock-lock .qs-dock-lock-closed { display: none; }
+#qwen-skin-dock[data-dock-locked="true"] .qs-dock-lock {
+  color: var(--ty-background-base, #1a1222);
+  background: var(--ty-text-theme, #ffa7bf);
+  border-color: color-mix(in srgb, var(--ty-text-theme, #ffa7bf) 80%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--ty-color-primary, #f58fab) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+#qwen-skin-dock[data-dock-locked="true"]:hover .qs-dock-lock,
+#qwen-skin-dock[data-dock-locked="true"]:focus-visible .qs-dock-lock { opacity: 1; }
+#qwen-skin-dock[data-dock-locked="true"] .qs-dock-lock .qs-dock-lock-open { display: none; }
+#qwen-skin-dock[data-dock-locked="true"] .qs-dock-lock .qs-dock-lock-closed { display: block; }
 
 /* Qwen Code Desktop 0.35.0's compact-sidebar layout lets the composer span
  * the left gutter (and places the Workspace selector in its context row), so
@@ -479,13 +528,30 @@ html.qwen-skinned [data-slot="dropdown-menu-item"]:focus { background: color-mix
  * sidebar keep the labelled pill.  The host root carries both data attributes
  * (verified on 0.35.0); :has() lets us key off the actual layout state instead
  * of guessing a viewport breakpoint. */
-html.qwen-skinned:has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock {
-  left: 8px;
-  bottom: 10px;
+html:not([data-qs-dock-compact="off"]):has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock {
+  right: 22px;
+  bottom: 22px;
+  left: auto;
   gap: 0;
   padding: 4px;
 }
-html.qwen-skinned:has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock .qs-dock-label { display: none; }
+html:not([data-qs-dock-compact="off"]):has([data-web-shell-root][data-compact-sidebar]) #qwen-skin-dock .qs-dock-label { display: none; }
+html[data-qs-dock-compact="on"] #qwen-skin-dock {
+  right: 22px;
+  bottom: 22px;
+  left: auto;
+  gap: 0;
+  padding: 4px;
+}
+html[data-qs-dock-compact="on"] #qwen-skin-dock .qs-dock-label { display: none; }
+html[data-qs-dock-compact="off"] #qwen-skin-dock {
+  right: 22px;
+  bottom: 22px;
+  left: auto;
+  gap: 8px;
+  padding: 4px 15px 4px 4px;
+}
+html[data-qs-dock-compact="off"] #qwen-skin-dock .qs-dock-label { display: inline; }
 
 #qwen-skin-modal[hidden] { display: none !important; }
 #qwen-skin-modal {
@@ -647,6 +713,22 @@ html[data-qs-lang="en"] #qwen-skin-modal .qs-studio[open] > summary::after { con
   color: var(--ty-text-primary); border-color: var(--ty-text-theme, #ffa7bf);
   background: color-mix(in srgb, var(--ty-color-primary, #f58fab) 25%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ty-text-theme, #ffa7bf) 40%, transparent);
+}
+#qwen-skin-modal .qs-dock-settings {
+  margin-top: 12px; padding-top: 11px;
+  border-top: 1px dashed color-mix(in srgb, var(--ty-line-capsule, rgba(185,180,255,.2)) 70%, transparent);
+}
+#qwen-skin-modal .qs-dock-settings-title {
+  color: var(--ty-text-primary, #fbf0f4); font-size: 11.5px; font-weight: 700; letter-spacing: .04em;
+}
+#qwen-skin-modal .qs-dock-settings .qs-seg-row { margin-top: 7px; }
+#qwen-skin-modal .qs-dock-settings-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px;
+}
+#qwen-skin-modal .qs-dock-settings-actions .qs-toggle { flex: 0 1 auto; }
+#qwen-skin-modal .qs-dock-settings-actions .qs-btn { margin-left: auto; }
+#qwen-skin-modal .qs-dock-help {
+  margin: 7px 0 0; color: var(--ty-text-caption, #ab92a6); font-size: 10.5px; line-height: 1.55;
 }
 #qwen-skin-modal .qs-studio-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 11px; }
 
@@ -891,7 +973,7 @@ html.qwen-skinned[data-qs-ground="light"] #qwen-skin-intro .qs-intro-skip {
   #qwen-skin-intro .qs-intro-brand-pill { display: none; }
 }
 @media (max-width: 520px) {
-  #qwen-skin-dock { left: 62px; bottom: 14px; padding-right: 11px; }
+  #qwen-skin-dock { right: 12px; bottom: 14px; left: auto; padding-right: 11px; }
   #qwen-skin-dock .qs-dock-label { display: none; }
   #qwen-skin-modal .qs-theme-grid { grid-template-columns: 1fr; }
   #qwen-skin-modal .qs-toggles, #qwen-skin-modal .qs-sliders { grid-template-columns: 1fr; }

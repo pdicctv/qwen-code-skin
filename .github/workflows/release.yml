@@ -1,0 +1,86 @@
+name: Release installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build (vX.Y.Z)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Use raw line endings
+        shell: powershell
+        run: git config --global core.autocrlf false
+
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate release tag and installer version
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Release tag must look like vX.Y.Z (got '$tag')."
+          }
+          $source = Get-Content -LiteralPath installer\Installer.cs -Raw -Encoding UTF8
+          if ($source -notmatch '\[assembly: AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)\]') {
+            throw 'Could not read AssemblyVersion from installer/Installer.cs.'
+          }
+          $version = 'v' + $Matches[1]
+          if ($version -ne $tag) {
+            throw "installer/Installer.cs AssemblyVersion is $version, but the release tag is $tag."
+          }
+          if ($source -notmatch '\[assembly: AssemblyFileVersion\("(\d+\.\d+\.\d+)\.0"\)\]') {
+            throw 'Could not read AssemblyFileVersion from installer/Installer.cs.'
+          }
+          if (('v' + $Matches[1]) -ne $tag) {
+            throw "installer/Installer.cs AssemblyFileVersion does not match the release tag $tag."
+          }
+          $manifest = Get-Content -LiteralPath installer\app.manifest -Raw -Encoding UTF8
+          if ($manifest -notmatch '<assemblyIdentity version="(\d+\.\d+\.\d+)\.0" name="QwenCodeSkin\.Installer" />') {
+            throw 'Could not read the installer version from installer/app.manifest.'
+          }
+          if (('v' + $Matches[1]) -ne $tag) {
+            throw "installer/app.manifest version does not match the release tag $tag."
+          }
+          Write-Host "Tag and installer version match: $tag"
+
+      - name: Test and build release assets
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1 -SkipValidate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create draft Release and upload assets
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\.github\scripts\publish-draft-release.ps1 -Tag $env:RELEASE_TAG -RepoRoot (Get-Location).Path -GitHubRepository $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

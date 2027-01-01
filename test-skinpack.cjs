@@ -270,11 +270,35 @@ async function testZipFixture() {
   console.log('OK in-memory zip fixture keeps English intro fields');
 }
 
+function testAuthoringPrompts() {
+  const zh = api.buildExternalSkinAuthoringPrompt('zh');
+  const en = api.buildExternalSkinAuthoringPrompt('en');
+  assert(typeof zh === 'string' && zh.length > 10000, 'Chinese authoring prompt is missing or truncated');
+  assert(typeof en === 'string' && en.length > 10000, 'English authoring prompt is missing or truncated');
+  const pythonBlocks = prompt => Array.from(prompt.matchAll(/```python\r?\n([\s\S]*?)```/g));
+  const zhBlocks = pythonBlocks(zh);
+  const enBlocks = pythonBlocks(en);
+  assert(zhBlocks.length === 1 && enBlocks.length === 1, 'each prompt must include exactly one Python self-check block');
+  assert(zh.includes('执行契约（开始生成前先读）') && en.includes('Execution contract (read before generating)'), 'execution contract is missing');
+  assert(zh.includes('回复前逐项确认') && en.includes('Before you reply, verify every item below'), 'final preflight checklist is missing');
+  assert(zh.includes('一律使用不透明') && en.includes('must be an opaque'), 'opaque #RRGGBB rule is missing');
+  assert(zh.includes('核心色缺失或不是 #RRGGBB') && en.includes('missing core color or not #RRGGBB'), 'self-check hex enforcement is missing');
+  assert(zh.includes('缺少 assets.wallpaper') && en.includes('assets.wallpaper is required'), 'self-check wallpaper requirement is missing');
+  assert(zhBlocks[0][1].includes('utf-8-sig') && enBlocks[0][1].includes('utf-8-sig'), 'self-check should tolerate a UTF-8 BOM');
+  assert(zhBlocks[0][1].includes('except (TypeError, ValueError)') && enBlocks[0][1].includes('except (TypeError, ValueError)'), 'self-check numeric guard is missing');
+  assert(zh.includes('通用占位图') && en.includes('generic fallback image'), 'DIY fallback behavior note is missing');
+  const cjk = value => (value.match(/[\u4e00-\u9fff]/g) || []).length;
+  assert(cjk(en) === 0, 'English authoring prompt contains CJK characters');
+  assert(!zh.includes('Execution contract'), 'Chinese authoring prompt contains the English execution-contract heading');
+  console.log('OK skinPack authoring prompts include execution contract, stricter self-check and preflight');
+}
+
 (async function main() {
   testSlugIds();
   await testEnglishIntroFields();
   await testTokenValidation();
   await testZipFixture();
+  testAuthoringPrompts();
   console.log('OK skinPack tests passed (' + assertionCount + ' assertions)');
 })().catch(function (error) {
   console.error('FAIL ' + (error && error.message ? error.message : String(error)));

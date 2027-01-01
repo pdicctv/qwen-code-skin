@@ -1236,6 +1236,12 @@
 Please create and package a Qwen Desktop / Web skin pack that **imports as-is**, following the contract below exactly.
 Skins work only through declarative \`--ty-*\` semantic color tokens + local images + intro / particle parameters: **no CSS, no JavaScript, no external image URLs, no fields that are not listed here**. The importer checks ZIP structure, image magic bytes, unsafe keywords and WCAG contrast; breaking any hard rule rejects the whole pack.
 
+**Execution contract (read before generating)**
+- Act as a visual designer and release engineer: deliver the finished files directly, not a plan. Do not ask follow-up questions; when the brief is short, make tasteful, concrete decisions yourself.
+- Read the whole spec first. Priority when anything seems ambiguous: **hard validation rules > this spec > your aesthetic preference**. Never invent fields, and never put text, logos or watermarks in images.
+- Generate images first, inspect them (especially hands, alpha transparency and the calm text side), then derive coordinates and colors from the actual files. Do not copy the example numbers.
+- Run the self-check in section 6 and fix every error until it prints \`ALL CHECKS PASSED\` before you reply.
+
 ---
 
 ## 0. Deliverable (pick one)
@@ -1263,6 +1269,7 @@ Hard rules:
 - \`skin.json\` sits at the zip root (a single wrapper folder is also fine — the importer strips it).
 - Images live at the root or directly in \`assets/\` (no deeper folders); extensions \`.jpg\` / \`.jpeg\` / \`.png\` / \`.webp\` only, and **the bytes must really be that format** (magic-byte check; no SVG / GIF / AVIF / HEIC).
 - **\`assets\` in \`skin.json\` may only list files that are really in the zip.** If an image fails to generate, remove it from \`assets\` (the importer skips missing images with a warning, but that effect is lost).
+- Keep only the files the pack needs (no reference sheets, unused variants or thumbnails). If an image is missing or fails to decode, the app shows a generic fallback image so nothing looks broken — but the intended theme is lost, so only use that as a last resort.
 - Each image ≤ 6 MB, zip ≤ 18 MB, ≤ 30 MB uncompressed, ≤ 24 files; no encryption, no split archives, no ZIP64.
 
 ---
@@ -1272,6 +1279,8 @@ Hard rules:
 **General**: original characters and scenes only — no existing anime / game / film characters, brand logos, watermarks or real people; tasteful and wholesome, fully dressed, natural poses, nothing suggestive or revealing; no text in the picture.
 
 **Hands**: hands are what image models get wrong most. Arms must connect from the shoulder to the hand, exactly two hands with five fingers each; prefer relaxed poses that hold nothing (hands tucked into sleeves, folded in front, or out of frame). Zoom in after generating and redraw anything malformed.
+
+**Art direction and quality bar**: choose 2–3 dominant colors and one clear focal character; keep the character, outfit and lighting consistent across every image. Check the result at full size and at 25% scale: the face is readable, the left text side stays calm and even, nothing important is cropped, and there is no text or watermark. If a mascot still has an opaque background after cleanup, omit that mascot rather than shipping a box.
 
 | File | Size / format | Composition |
 |---|---|---|
@@ -1394,7 +1403,7 @@ Note the coordinate switch (see 4.3): **with \`introImage\`, \`focus\` / \`ancho
 
 ### 4.2 \`tokens\` (required object)
 - Keys must be lowercase \`--ty-*\` or \`--qw-*\` (uppercase letters are rejected: CSS custom properties are case-sensitive and the stylesheet only reads lowercase names); values must be non-empty strings without \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`, quotes (\`'\` \`"\`) or backticks, newlines, \`/*\`, \`url(\`, \`@import\`, \`expression(\`, \`javascript:\`.
-- These core colors accept **only** \`#RRGGBB\` or \`rgba(r,g,b,a)\` (comma form; \`hsl()\`, color names and \`rgb(r g b / a)\` are rejected). **Prefer opaque \`#RRGGBB\`**: alpha is dropped when the engine derives surface layers.
+- For this spec, every core color below **must be an opaque \`#RRGGBB\` hex**. (The importer also tolerates comma-form \`rgba(...)\`, but alpha is dropped when the engine derives surface layers, and the self-check validates hex — do not use rgba here.)
   \`--ty-theme-primary\` (accent / primary button), \`--ty-background-base\` (canvas), \`--ty-background-pc-sidebar\` (sidebar), \`--ty-background-card\` (cards / composer), \`--ty-text-primary\`, \`--ty-text-secondary\`, \`--ty-text-caption\`, optionally \`--ty-background-input\`, \`--ty-text-on-inverse\`, \`--ty-color-primary\`.
 - Also set \`--ty-text-link\` (secondary accent) and \`--ty-background-user-query\` (user bubble). The dozens of other variables (sidebar, menus, workbench, skill plaza, Markdown code blocks, settings window…) are derived automatically — don't hand-write them.
 - The primary-button text color is chosen **automatically** between \`#101426\` and \`#ffffff\` from the accent; \`--ty-text-on-inverse\` is overridden, so make sure **the accent reaches ≥ 4.5:1 against one of them**.
@@ -1403,7 +1412,7 @@ Note the coordinate switch (see 4.3): **with \`introImage\`, \`focus\` / \`ancho
 ### 4.3 \`intro\` (optional; omitted → auto-generated, dark→porcelain, light→milktea)
 | Field | Rule |
 |---|---|
-| \`style\` | one of these **lowercase** values, otherwise silently falls back to \`porcelain\` (dark) / \`milktea\` (light). **The intro's background, line-art and title colors are fixed per style and do NOT follow \`--ty-theme-primary\`. First pick the group by brightness, then the closest tone inside it: light skins (\`baseGround:"light"\`) may only use \`breeze\` / \`milktea\` / \`ink\` (light stage, dark title); dark skins may only use \`veil\` / \`porcelain\` / \`neon\` / \`sakura\` / \`amber\` (dark stage, white title). A wrong group makes the title unreadable, so the importer switches it to that group's default with a warning**: \`"veil"\` (lilac line art + warm gold; a light slit cuts the dark, with a blackout → four close-up flashes → white-flash build-up before the reveal; best for dark cinematic skins, used by the default skin) / \`"breeze"\` (indigo line art; watercolor blown open by wind, light skins) / \`"porcelain"\` (gold line art + blue-and-white; constellation strokes, porcelain glaze bloom) / \`"milktea"\` (taro purple; latte-art strokes, milk-tea swirl, falling pearls, light) / \`"neon"\` (cyan neon; hologram scan, slice glitch, crosshair lock) / \`"sakura"\` (rose pink; petals blown across reveal the color) / \`"ink"\` (ink black + cinnabar; dry-brush strokes, ink bloom, seal stamp, light rice paper) / \`"amber"\` (amber gold; a wick lights up, warm halo) |
+| \`style\` | when \`intro\` is present, set this to one of these **lowercase** values; an unknown/missing value silently falls back to \`porcelain\` (dark) / \`milktea\` (light). **The intro's background, line-art and title colors are fixed per style and do NOT follow \`--ty-theme-primary\`. First pick the group by brightness, then the closest tone inside it: light skins (\`baseGround:"light"\`) may only use \`breeze\` / \`milktea\` / \`ink\` (light stage, dark title); dark skins may only use \`veil\` / \`porcelain\` / \`neon\` / \`sakura\` / \`amber\` (dark stage, white title). A wrong group makes the title unreadable, so the importer switches it to that group's default with a warning**: \`"veil"\` (lilac line art + warm gold; a light slit cuts the dark, with a blackout → four close-up flashes → white-flash build-up before the reveal; best for dark cinematic skins, used by the default skin) / \`"breeze"\` (indigo line art; watercolor blown open by wind, light skins) / \`"porcelain"\` (gold line art + blue-and-white; constellation strokes, porcelain glaze bloom) / \`"milktea"\` (taro purple; latte-art strokes, milk-tea swirl, falling pearls, light) / \`"neon"\` (cyan neon; hologram scan, slice glitch, crosshair lock) / \`"sakura"\` (rose pink; petals blown across reveal the color) / \`"ink"\` (ink black + cinnabar; dry-brush strokes, ink bloom, seal stamp, light rice paper) / \`"amber"\` (amber gold; a wick lights up, warm halo) |
 | \`kicker\` | ≤ 64 chars, small monospace caps, English recommended |
 | \`title\` | ≤ 40 chars; text before \` · \` is the big title (one line of huge type — **keep it short, ≤ 6 CJK characters or ~12 Latin letters**), text after \` · \` is the subtitle |
 | \`subtitle\` | optional, ≤ 40 chars, replaces the part of \`title\` after \` · \` |
@@ -1458,50 +1467,66 @@ python3 -c "import zipfile,os;z=zipfile.ZipFile('<slug>.qwskin.zip','w',zipfile.
 2) Run this self-check (Python 3, no dependencies). **You are done only when it prints \`ALL CHECKS PASSED\`**; otherwise fix and re-package:
 
 \`\`\`python
-import json, sys, zipfile, re
+import json, os, re, sys, zipfile
 P = sys.argv[1] if len(sys.argv) > 1 else '<slug>.qwskin.zip'
 z = zipfile.ZipFile(P); names = [n for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n and not n.split('/')[-1].startswith('.')]
 errs = []
-import os
 if os.path.getsize(P) > 18 * 1024 * 1024: errs.append('zip > 18MB')
-if len(names) > 24: errs.append('文件数 > 24')
+if sum(z.getinfo(n).file_size for n in names) > 30 * 1024 * 1024: errs.append('uncompressed > 30MB')
+if len(names) > 24: errs.append('more than 24 files')
 roots = {n.split('/')[0] for n in names if '/' in n}
 pre = (list(roots)[0] + '/') if len(roots) == 1 and 'skin.json' not in names and list(roots)[0] != 'assets' else ''
-raw = z.read(pre + 'skin.json').decode('utf-8')
-if re.search(r'url\\s*\\(|@import|javascript\\s*:|expression\\s*\\(', raw, re.I): errs.append('skin.json 含禁止关键字')
-m = json.loads(raw)
-if m.get('schemaVersion', 1) not in (1, '1'): errs.append('schemaVersion 必须为 1')
-if not str(m.get('name', '')).strip(): errs.append('缺少 name')
+manifest = pre + 'skin.json'
+if manifest not in names:
+    raise SystemExit('ERROR: skin.json is missing')
+raw = z.read(manifest).decode('utf-8-sig')
+if re.search(r'url\\s*\\(|@import|javascript\\s*:|expression\\s*\\(', raw, re.I): errs.append('skin.json contains a forbidden keyword')
+try:
+    m = json.loads(raw)
+except Exception as e:
+    raise SystemExit('ERROR: invalid skin.json: %s' % e)
+if m.get('schemaVersion', 1) not in (1, '1'): errs.append('schemaVersion must be 1')
+if not isinstance(m.get('name'), str) or not m.get('name').strip(): errs.append('missing name')
+if not isinstance(m.get('id'), str) or not re.fullmatch(r'[a-z0-9-]{1,48}', m.get('id')) or m.get('id') == 'native': errs.append('id must be 1-48 lowercase letters/digits/hyphens and not "native"')
+if m.get('baseGround', 'dark') not in ('dark', 'light'): errs.append('baseGround must be dark or light')
+a = m.get('assets') or {}
+if not isinstance(a, dict): errs.append('assets must be an object'); a = {}
+if 'wallpaper' not in a: errs.append('assets.wallpaper is required')
 t = m.get('tokens')
-if not isinstance(t, dict): errs.append('缺少 tokens 对象'); t = {}
+if not isinstance(t, dict): errs.append('missing tokens object'); t = {}
 HEX = re.compile(r'^#([0-9a-fA-F]{6})$')
 CORE = ['--ty-theme-primary','--ty-background-base','--ty-background-pc-sidebar','--ty-background-card','--ty-text-primary','--ty-text-secondary','--ty-text-caption']
 for k, v in t.items():
-    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k): errs.append('非法 token 键 ' + k)
-    if not isinstance(v, str) or re.search(r'[;{}<>\\'"\`\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
+    if not re.match(r'^--(ty|qw)-[a-z0-9-]+$', k): errs.append('invalid token key ' + k)
+    if not isinstance(v, str) or re.search(r'[;{}<>\\'"\`\\\\\\r\\n]|/\\*', v): errs.append('invalid token value ' + k)
 for k in CORE:
-    if k not in t or not HEX.match(t[k]): errs.append('核心色缺失或不是 #RRGGBB: ' + k)
+    if k not in t or not HEX.match(t[k]): errs.append('missing core color or not #RRGGBB: ' + k)
+for k in ('--ty-background-input', '--ty-text-on-inverse', '--ty-color-primary'):
+    if k in t and not HEX.match(t[k]): errs.append('optional core color must be #RRGGBB: ' + k)
 MAG = lambda b: b[:8] == b'\\x89PNG\\r\\n\\x1a\\n' or b[:3] == b'\\xff\\xd8\\xff' or (b[:4] == b'RIFF' and b[8:12] == b'WEBP')
-for slot, path in (m.get('assets') or {}).items():
-    if slot not in ('wallpaper','introImage','introPortrait','mascotChibi','mascotFullbody'): errs.append('未知 assets 槽位 ' + slot); continue
-    p = path.lstrip('./') if path.startswith('./') else path
-    if not re.match(r'^(assets/)?[^/]+\\.(png|jpe?g|webp)$', p, re.I): errs.append('非法路径 ' + path); continue
-    if pre + p not in names: errs.append('assets 引用了不存在的文件 ' + p); continue
+for slot, path in a.items():
+    if slot not in ('wallpaper','introImage','introPortrait','mascotChibi','mascotFullbody'): errs.append('unknown assets slot ' + slot); continue
+    if not isinstance(path, str): errs.append('invalid path for ' + slot); continue
+    p = path[2:] if path.startswith('./') else path
+    if not re.match(r'^(assets/)?[^/]+\\.(png|jpe?g|webp)$', p, re.I): errs.append('invalid path ' + path); continue
+    if pre + p not in names: errs.append('assets references a missing file ' + p); continue
     b = z.read(pre + p)
     if len(b) > 6 * 1024 * 1024: errs.append(p + ' > 6MB')
-    if not MAG(b): errs.append(p + ' 不是真实 PNG/JPEG/WebP')
+    if not MAG(b): errs.append(p + ' is not real PNG/JPEG/WebP')
 it = m.get('intro') or {}
+if not isinstance(it, dict): errs.append('intro must be an object'); it = {}
 for k, n in (('kickerEn', 80), ('titleEn', 60), ('lineEn', 160)):
     v = it.get(k)
-    if v is not None and (not isinstance(v, str) or not v.strip() or len(v.strip()) > n): errs.append('intro.' + k + ' 可选；填写时须为非空字符串且 ≤ %d 字符' % n)
-if it and it.get('style') not in ('veil','breeze','porcelain','milktea','neon','sakura','ink','amber'): errs.append('intro.style 非法')
-if it and m.get('baseGround') == 'light' and it.get('style') not in ('breeze','milktea','ink'): errs.append('浅色皮的 intro.style 只能是 breeze / milktea / ink')
-if it and m.get('baseGround', 'dark') != 'light' and it.get('style') in ('breeze','milktea','ink'): errs.append('暗色皮的 intro.style 只能是 veil / porcelain / neon / sakura / amber')
-if 'crops' in it and len(it['crops']) != 4: errs.append('intro.crops 必须正好 4 个')
-if 'introImage' in (m.get('assets') or {}) and 'wallpaperFocus' not in it: errs.append('有 introImage 时请填写 wallpaperFocus')
+    if v is not None and (not isinstance(v, str) or not v.strip() or len(v.strip()) > n): errs.append('intro.' + k + ' is optional; when present it must be a non-empty string of at most %d characters' % n)
+if it and it.get('style') not in ('veil','breeze','porcelain','milktea','neon','sakura','ink','amber'): errs.append('intro.style is invalid')
+if it and m.get('baseGround') == 'light' and it.get('style') not in ('breeze','milktea','ink'): errs.append('light skins may only use intro.style breeze / milktea / ink')
+if it and m.get('baseGround', 'dark') != 'light' and it.get('style') in ('breeze','milktea','ink'): errs.append('dark skins may only use intro.style veil / porcelain / neon / sakura / amber')
+if 'crops' in it and len(it['crops']) != 4: errs.append('intro.crops must contain exactly 4 points')
+if 'introImage' in a and 'wallpaperFocus' not in it: errs.append('wallpaperFocus is required when introImage is present')
 d = m.get('defaults') or {}
-mm = d.get('mascotMode', 'none'); a = m.get('assets') or {}
-if (mm == 'chibi' and 'mascotChibi' not in a) or (mm == 'fullbody' and 'mascotFullbody' not in a): errs.append('mascotMode 指向了不存在的挂件')
+if not isinstance(d, dict): errs.append('defaults must be an object'); d = {}
+mm = d.get('mascotMode', 'none')
+if (mm == 'chibi' and 'mascotChibi' not in a) or (mm == 'fullbody' and 'mascotFullbody' not in a): errs.append('mascotMode points at a missing mascot asset')
 def lum(h):
     c = [int(h[i:i+2], 16) / 255 for i in (1, 3, 5)]
     c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
@@ -1511,14 +1536,17 @@ def cr(a, b):
 def mix(a, b, w):
     return '#' + ''.join('%02x' % round(int(a[i:i+2], 16) * w + int(b[i:i+2], 16) * (1 - w)) for i in (1, 3, 5))
 if all(k in t and HEX.match(t[k]) for k in CORE):
-    so = max(0.45, min(0.98, float(d.get('surfaceOpacity', 0.82))))
+    try:
+        so = max(0.45, min(0.98, float(d.get('surfaceOpacity', 0.82))))
+    except (TypeError, ValueError):
+        errs.append('defaults.surfaceOpacity must be a number'); so = 0.82
     p1 = cr(t['--ty-text-primary'], mix(t['--ty-background-card'], t['--ty-background-base'], so))
     p2 = cr(t['--ty-text-secondary'], t['--ty-background-base'])
     p3 = max(cr(t['--ty-theme-primary'], '#101426'), cr(t['--ty-theme-primary'], '#ffffff'))
     print('contrast primary %.2f  secondary %.2f  button %.2f' % (p1, p2, p3))
-    if p1 < 7: errs.append('主字对比度 < 7.0')
-    if p2 < 4.5: errs.append('次字对比度 < 4.5')
-    if p3 < 4.5: errs.append('强调色按钮对比度 < 4.5')
+    if p1 < 7: errs.append('primary text contrast < 7.0')
+    if p2 < 4.5: errs.append('secondary text contrast < 4.5')
+    if p3 < 4.5: errs.append('accent button contrast < 4.5')
 print('\\n'.join('ERROR: ' + e for e in errs) if errs else 'ALL CHECKS PASSED')
 \`\`\`
 
@@ -1527,6 +1555,13 @@ print('\\n'.join('ERROR: ' + e for e in errs) if errs else 'ALL CHECKS PASSED')
 - files inside (name, pixel size, file size);
 - core palette (hex of every token) and the three contrast ratios from the self-check;
 - the chosen \`intro.style\` and how you measured \`focus\` and the other coordinates on the image.
+
+Before you reply, verify every item below:
+- the deliverable exists: a real zip at the reported path, or (option B only) one clean \`\`\`json block with no surrounding prose;
+- the self-check printed \`ALL CHECKS PASSED\`, and no unused or reference files were left in the archive;
+- every declared image opens at the intended dimensions, mascots have real alpha, and the calm text side contains no focal detail;
+- the three contrast ratios pass, the intro style matches the skin's brightness, and all coordinates were measured on the final images;
+- the report includes the path, image dimensions/sizes, palette, style and contrast numbers — do not invent them.
 
 How to import: in Qianwen press \`⌘⇧K\` (Windows: \`Ctrl+Shift+K\`) → "Skin schemes" → "Custom & external skin packs (DIY)", drop the \`.qwskin.zip\` in or click "Import skin pack", preview, then enable. For option B click "Paste JSON" and **paste only the \`\`\`json block**.
 
@@ -1539,6 +1574,12 @@ The Qianwen skin theme / character concept / local reference images I want this 
 
 请严格按照下面的契约，为我创作并打包一个**可以直接导入**的千问桌面端皮肤包。
 皮肤只通过「声明式 \`--ty-*\` 语义颜色变量 + 本地图片 + 开场/粒子参数」生效：**不要写任何 CSS / JS，不要用任何外链图片 URL，不要发明清单里没有的字段**。导入器会做 ZIP 结构、图片魔数、安全关键字与 WCAG 对比度检查，任何一条硬性规则不满足都会整包拒收。
+
+**执行契约（开始生成前先读）**
+- 你是视觉设计师兼发布工程师：直接交付成品文件，不要只给方案。不要反问；我的设定很短时，请自行做有品味、具体的决定。
+- 先读完整个规范；遇到歧义时的优先级：**硬性校验规则 > 本规范 > 你的审美偏好**。不要发明字段，也不要在画面里出现文字、Logo 或水印。
+- 先生成图片并放大检查（重点看手部、真透明底和左侧文字区是否干净），再根据实际文件填写坐标与配色；不要照抄示例数字。
+- 回复前运行第 6 节的自检脚本，修正所有错误，直到输出 \`ALL CHECKS PASSED\`。
 
 ---
 
@@ -1567,6 +1608,7 @@ The Qianwen skin theme / character concept / local reference images I want this 
 - \`skin.json\` 必须在压缩包根目录（或者整个包只有一层外壳文件夹，导入器会自动剥掉这一层）。
 - 图片只能放在根目录或 \`assets/\` 下一层，不能再建子目录；扩展名只能是 \`.jpg\` / \`.jpeg\` / \`.png\` / \`.webp\`，并且**文件内容必须真的是该格式**（按文件头魔数校验，禁止 SVG / GIF / AVIF / HEIC）。
 - **\`skin.json\` 的 \`assets\` 里只能写包里真实存在的文件**。某张图生成失败就把它从 \`assets\` 里删掉（导入器会跳过不存在的图并给出警告，但对应效果就没了）。
+- 包内只保留真正需要的文件（不要塞入参考图、未采用版本或缩略图）。图片缺失或无法解码时，界面会显示通用占位图，不会出现破图；但主题效果会打折扣，所以只在万不得已时依赖它。
 - 单张图片 ≤ 6 MB，整个 zip ≤ 18 MB，解压后总计 ≤ 30 MB，有效文件 ≤ 24 个；不要加密、不要分卷、不要 ZIP64。
 
 ---
@@ -1576,6 +1618,8 @@ The Qianwen skin theme / character concept / local reference images I want this 
 **通用**：原创角色与原创场景；不要使用任何现有动漫/游戏/影视角色、品牌 Logo、水印、真人肖像；画面健康得体，服装完整、姿态自然，不要任何擦边、暴露或性暗示内容；画面里不要出现文字。
 
 **人物手部**：生图最容易出错的是手。手臂要从肩膀连贯地连到手，每只手五根手指、不多手不少手；尽量用不需要抓东西的放松姿势（例如双手收在袖中、交叠放在身前，或让手不入画），生成后请放大检查，畸形就重画。
+
+**美术方向与质量门槛**：先定 2~3 个主色和一个清晰的主角，所有图片中的角色、服装和光影保持一致。分别按原尺寸和 25% 缩略图检查：脸部可辨、左侧文字区安静均匀、关键部位没有被裁掉、画面没有文字或水印。挂件清不掉不透明底时，宁可省略挂件，也不要上传一块方框。
 
 | 文件 | 尺寸 / 格式 | 构图要求 |
 |---|---|---|
@@ -1698,7 +1742,7 @@ The Qianwen skin theme / character concept / local reference images I want this 
 
 ### 4.2 \`tokens\`（必填对象）
 - 键名只能是全小写的 \`--ty-*\` 或 \`--qw-*\`（含大写字母的键会被拒绝：CSS 自定义属性区分大小写，样式表只读取小写名称）；值必须是非空字符串，不能含 \`;\` \`{\` \`}\` \`<\` \`>\` \`\\\`、引号（\`'\` \`"\`）或反引号、换行、\`/*\`、\`url(\`、\`@import\`、\`expression(\`、\`javascript:\`。
-- 下面这些核心色**只能**写 \`#RRGGBB\` 或 \`rgba(r,g,b,a)\`（逗号分隔；\`hsl()\`、颜色英文名、\`rgb(r g b / a)\` 新语法都会被拒）。**推荐一律用不透明的 \`#RRGGBB\`**，因为引擎派生各层表面色时会丢掉 alpha：
+- 本规范要求下面所有核心色**一律使用不透明 \`#RRGGBB\`**。（导入器也兼容逗号形式的 \`rgba(...)\`，但引擎派生各层表面色时会丢掉 alpha，自检脚本也按 \`#RRGGBB\` 校验；这里不要用 rgba。）
   \`--ty-theme-primary\`（强调色/主按钮）、\`--ty-background-base\`（画布底）、\`--ty-background-pc-sidebar\`（侧栏）、\`--ty-background-card\`（卡片/输入框）、\`--ty-text-primary\`、\`--ty-text-secondary\`、\`--ty-text-caption\`，以及可选的 \`--ty-background-input\`、\`--ty-text-on-inverse\`、\`--ty-color-primary\`。
 - 另外建议填写 \`--ty-text-link\`（次强调色）与 \`--ty-background-user-query\`（用户气泡）。其余侧栏、下拉、工作台、技能广场、Markdown 代码块、独立设置窗等几十个变量都由引擎自动派生，不需要也不建议手写。
 - 主按钮上的文字颜色由引擎根据强调色**自动**在 \`#101426\`（深）和 \`#ffffff\`（白）之间二选一，\`--ty-text-on-inverse\` 写了也会被覆盖，所以请直接保证**强调色与其中之一的对比度 ≥ 4.5:1**。
@@ -1707,7 +1751,7 @@ The Qianwen skin theme / character concept / local reference images I want this 
 ### 4.3 \`intro\`（可选；不写时导入器会按 dark→porcelain、light→milktea 自动生成）
 | 字段 | 规则 |
 |---|---|
-| \`style\` | 必须是下列**小写**值之一，否则静默回退成 \`porcelain\`（dark）/ \`milktea\`（light）。**开场的底色、线稿与标题颜色由 style 固定，不跟随 \`--ty-theme-primary\`。先按深浅选组，再在组内挑色调最接近的一种：浅色皮（\`baseGround:"light"\`）只能用 \`breeze\` / \`milktea\` / \`ink\`（浅底深色标题）；暗色皮只能用 \`veil\` / \`porcelain\` / \`neon\` / \`sakura\` / \`amber\`（暗场白字标题）。选错组时标题会看不清，导入器会自动改成同组默认并提示**：\`"veil"\`（淡紫线稿 + 暖金；暗场光缝劈开 + 显影前「黑场 → 四连闪特写 → 闪白」蓄力，最适合暗色电影感，默认主题帘影流光同款）/ \`"breeze"\`（靛蓝线稿；风吹水彩铺开，适合浅色水彩）/ \`"porcelain"\`（鎏金线稿 + 青花蓝；星座勾线 · 青花釉晕开）/ \`"milktea"\`（香芋紫；拉花流线 · 奶茶旋涡 · 珍珠落下，浅色）/ \`"neon"\`（青色霓虹；全息扫描 · 切片故障 · 准星锁瞳）/ \`"sakura"\`（绯粉；落樱风吹显色）/ \`"ink"\`（墨黑 + 朱砂；飞白勾线 · 墨晕 · 朱砂落印，浅色宣纸）/ \`"amber"\`（琥珀暖金；灯芯点燃 · 暖光圈） |
+| \`style\` | 如果写了 \`intro\`，请把 \`style\` 设为下列**小写**值之一；未知或缺失值会静默回退成 \`porcelain\`（dark）/ \`milktea\`（light）。**开场的底色、线稿与标题颜色由 style 固定，不跟随 \`--ty-theme-primary\`。先按深浅选组，再在组内挑色调最接近的一种：浅色皮（\`baseGround:"light"\`）只能用 \`breeze\` / \`milktea\` / \`ink\`（浅底深色标题）；暗色皮只能用 \`veil\` / \`porcelain\` / \`neon\` / \`sakura\` / \`amber\`（暗场白字标题）。选错组时标题会看不清，导入器会自动改成同组默认并提示**：\`"veil"\`（淡紫线稿 + 暖金；暗场光缝劈开 + 显影前「黑场 → 四连闪特写 → 闪白」蓄力，最适合暗色电影感，默认主题帘影流光同款）/ \`"breeze"\`（靛蓝线稿；风吹水彩铺开，适合浅色水彩）/ \`"porcelain"\`（鎏金线稿 + 青花蓝；星座勾线 · 青花釉晕开）/ \`"milktea"\`（香芋紫；拉花流线 · 奶茶旋涡 · 珍珠落下，浅色）/ \`"neon"\`（青色霓虹；全息扫描 · 切片故障 · 准星锁瞳）/ \`"sakura"\`（绯粉；落樱风吹显色）/ \`"ink"\`（墨黑 + 朱砂；飞白勾线 · 墨晕 · 朱砂落印，浅色宣纸）/ \`"amber"\`（琥珀暖金；灯芯点燃 · 暖光圈） |
 | \`kicker\` | ≤ 64 字符，小号等宽大写字，建议英文 |
 | \`title\` | ≤ 40 字；\` · \` 前是大标题（单行巨字，**建议 ≤ 6 个汉字**，太长会超出屏幕），\` · \` 后是副标题 |
 | \`subtitle\` | 可选，≤ 40 字，写了会替代 \`title\` 里 \` · \` 之后的副标题 |
@@ -1762,20 +1806,31 @@ python3 -c "import zipfile,os;z=zipfile.ZipFile('<slug>.qwskin.zip','w',zipfile.
 2) 打包后运行下面的自检脚本（Python 3，无第三方依赖），**输出 \`ALL CHECKS PASSED\` 才算完成**，否则按提示修正后重新打包：
 
 \`\`\`python
-import json, sys, zipfile, re
+import json, os, re, sys, zipfile
 P = sys.argv[1] if len(sys.argv) > 1 else '<slug>.qwskin.zip'
 z = zipfile.ZipFile(P); names = [n for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n and not n.split('/')[-1].startswith('.')]
 errs = []
-import os
 if os.path.getsize(P) > 18 * 1024 * 1024: errs.append('zip > 18MB')
+if sum(z.getinfo(n).file_size for n in names) > 30 * 1024 * 1024: errs.append('解压后 > 30MB')
 if len(names) > 24: errs.append('文件数 > 24')
 roots = {n.split('/')[0] for n in names if '/' in n}
 pre = (list(roots)[0] + '/') if len(roots) == 1 and 'skin.json' not in names and list(roots)[0] != 'assets' else ''
-raw = z.read(pre + 'skin.json').decode('utf-8')
+manifest = pre + 'skin.json'
+if manifest not in names:
+    raise SystemExit('ERROR: skin.json is missing')
+raw = z.read(manifest).decode('utf-8-sig')
 if re.search(r'url\\s*\\(|@import|javascript\\s*:|expression\\s*\\(', raw, re.I): errs.append('skin.json 含禁止关键字')
-m = json.loads(raw)
+try:
+    m = json.loads(raw)
+except Exception as e:
+    raise SystemExit('ERROR: invalid skin.json: %s' % e)
 if m.get('schemaVersion', 1) not in (1, '1'): errs.append('schemaVersion 必须为 1')
-if not str(m.get('name', '')).strip(): errs.append('缺少 name')
+if not isinstance(m.get('name'), str) or not m.get('name').strip(): errs.append('缺少 name')
+if not isinstance(m.get('id'), str) or not re.fullmatch(r'[a-z0-9-]{1,48}', m.get('id')) or m.get('id') == 'native': errs.append('id 必须是 1~48 位小写字母/数字/连字符，且不能是 native')
+if m.get('baseGround', 'dark') not in ('dark', 'light'): errs.append('baseGround 必须是 dark 或 light')
+a = m.get('assets') or {}
+if not isinstance(a, dict): errs.append('assets 必须是对象'); a = {}
+if 'wallpaper' not in a: errs.append('缺少 assets.wallpaper')
 t = m.get('tokens')
 if not isinstance(t, dict): errs.append('缺少 tokens 对象'); t = {}
 HEX = re.compile(r'^#([0-9a-fA-F]{6})$')
@@ -1785,16 +1840,20 @@ for k, v in t.items():
     if not isinstance(v, str) or re.search(r'[;{}<>\\'"\`\\\\\\r\\n]|/\\*', v): errs.append('非法 token 值 ' + k)
 for k in CORE:
     if k not in t or not HEX.match(t[k]): errs.append('核心色缺失或不是 #RRGGBB: ' + k)
+for k in ('--ty-background-input', '--ty-text-on-inverse', '--ty-color-primary'):
+    if k in t and not HEX.match(t[k]): errs.append('可选核心色也必须是 #RRGGBB: ' + k)
 MAG = lambda b: b[:8] == b'\\x89PNG\\r\\n\\x1a\\n' or b[:3] == b'\\xff\\xd8\\xff' or (b[:4] == b'RIFF' and b[8:12] == b'WEBP')
-for slot, path in (m.get('assets') or {}).items():
+for slot, path in a.items():
     if slot not in ('wallpaper','introImage','introPortrait','mascotChibi','mascotFullbody'): errs.append('未知 assets 槽位 ' + slot); continue
-    p = path.lstrip('./') if path.startswith('./') else path
+    if not isinstance(path, str): errs.append('非法路径 ' + slot); continue
+    p = path[2:] if path.startswith('./') else path
     if not re.match(r'^(assets/)?[^/]+\\.(png|jpe?g|webp)$', p, re.I): errs.append('非法路径 ' + path); continue
     if pre + p not in names: errs.append('assets 引用了不存在的文件 ' + p); continue
     b = z.read(pre + p)
     if len(b) > 6 * 1024 * 1024: errs.append(p + ' > 6MB')
     if not MAG(b): errs.append(p + ' 不是真实 PNG/JPEG/WebP')
 it = m.get('intro') or {}
+if not isinstance(it, dict): errs.append('intro 必须是对象'); it = {}
 for k, n in (('kickerEn', 80), ('titleEn', 60), ('lineEn', 160)):
     v = it.get(k)
     if v is not None and (not isinstance(v, str) or not v.strip() or len(v.strip()) > n): errs.append('intro.' + k + ' 可选；填写时须为非空字符串且 ≤ %d 字符' % n)
@@ -1802,9 +1861,10 @@ if it and it.get('style') not in ('veil','breeze','porcelain','milktea','neon','
 if it and m.get('baseGround') == 'light' and it.get('style') not in ('breeze','milktea','ink'): errs.append('浅色皮的 intro.style 只能是 breeze / milktea / ink')
 if it and m.get('baseGround', 'dark') != 'light' and it.get('style') in ('breeze','milktea','ink'): errs.append('暗色皮的 intro.style 只能是 veil / porcelain / neon / sakura / amber')
 if 'crops' in it and len(it['crops']) != 4: errs.append('intro.crops 必须正好 4 个')
-if 'introImage' in (m.get('assets') or {}) and 'wallpaperFocus' not in it: errs.append('有 introImage 时请填写 wallpaperFocus')
+if 'introImage' in a and 'wallpaperFocus' not in it: errs.append('有 introImage 时请填写 wallpaperFocus')
 d = m.get('defaults') or {}
-mm = d.get('mascotMode', 'none'); a = m.get('assets') or {}
+if not isinstance(d, dict): errs.append('defaults 必须是对象'); d = {}
+mm = d.get('mascotMode', 'none')
 if (mm == 'chibi' and 'mascotChibi' not in a) or (mm == 'fullbody' and 'mascotFullbody' not in a): errs.append('mascotMode 指向了不存在的挂件')
 def lum(h):
     c = [int(h[i:i+2], 16) / 255 for i in (1, 3, 5)]
@@ -1815,7 +1875,10 @@ def cr(a, b):
 def mix(a, b, w):
     return '#' + ''.join('%02x' % round(int(a[i:i+2], 16) * w + int(b[i:i+2], 16) * (1 - w)) for i in (1, 3, 5))
 if all(k in t and HEX.match(t[k]) for k in CORE):
-    so = max(0.45, min(0.98, float(d.get('surfaceOpacity', 0.82))))
+    try:
+        so = max(0.45, min(0.98, float(d.get('surfaceOpacity', 0.82))))
+    except (TypeError, ValueError):
+        errs.append('defaults.surfaceOpacity 必须是数字'); so = 0.82
     p1 = cr(t['--ty-text-primary'], mix(t['--ty-background-card'], t['--ty-background-base'], so))
     p2 = cr(t['--ty-text-secondary'], t['--ty-background-base'])
     p3 = max(cr(t['--ty-theme-primary'], '#101426'), cr(t['--ty-theme-primary'], '#ffffff'))
@@ -1831,6 +1894,13 @@ print('\\n'.join('ERROR: ' + e for e in errs) if errs else 'ALL CHECKS PASSED')
 - 包内文件清单（文件名、像素尺寸、体积）；
 - 核心色板（每个 token 的 hex）与自检脚本输出的三项对比度；
 - 选用的 \`intro.style\`，以及 \`focus\` 等坐标是怎么从图里量出来的。
+
+回复前逐项确认：
+- 成品真的存在：一个在汇报路径上的真实 zip，或（仅 B 方案）一个干净的 \`\`\`json 代码块且前后没有多余文字；
+- 自检已输出 \`ALL CHECKS PASSED\`，压缩包里没有多余文件、参考图或未采用版本；
+- 每张声明的图片都能打开且尺寸符合要求，挂件确为真透明，左侧文字区没有抢眼细节；
+- 三项对比度全部达标，\`intro.style\` 与皮肤明暗匹配，所有坐标都在最终图片上量过；
+- 汇报包含路径、图片尺寸/体积、色板、开场风格与对比度数值，不要编造。
 
 导入方法：千问里按 \`⌘⇧K\`（Windows：\`Ctrl+Shift+K\`）→「皮肤方案」→「自定义与外部皮肤包（DIY）」，把 \`.qwskin.zip\` 拖进去或点「导入皮肤包」，预览后启用；B 方案点「粘贴 JSON」，**只粘贴 \`\`\`json 代码块本身**。
 

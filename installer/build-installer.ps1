@@ -21,7 +21,7 @@ $payloadFiles = @(
     'qwen-skin.css', 'qwen-skin.js', 'qwen-skin-ambient.js',
     'themes.js', 'skinPack.js', 'skin-vault.cjs'
 )
-$installerFiles = @('Installer.cs', 'app.manifest', 'app.ico', 'banner.png')
+$installerFiles = @('Installer.cs', 'ReleaseFetcher.cs', 'app.manifest', 'app.ico', 'banner.png')
 
 foreach ($rel in $installerFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $here $rel))) { throw "Missing installer file: $rel" }
@@ -55,7 +55,7 @@ $fxDir = Split-Path -Parent $csc
 $references = @(
     'System.dll', 'System.Core.dll', 'System.Drawing.dll',
     'System.Windows.Forms.dll', 'System.IO.Compression.dll',
-    'System.IO.Compression.FileSystem.dll'
+    'System.IO.Compression.FileSystem.dll', 'System.Web.Extensions.dll'
 ) | ForEach-Object { Join-Path $fxDir $_ }
 foreach ($ref in $references) {
     if (-not (Test-Path -LiteralPath $ref)) { throw "Missing framework reference: $ref" }
@@ -109,6 +109,7 @@ try {
     )
     foreach ($ref in $references) { $cscArgs += ('/r:' + $ref) }
     $cscArgs += (Join-Path $here 'Installer.cs')
+    $cscArgs += (Join-Path $here 'ReleaseFetcher.cs')
     & $csc @cscArgs
     if ($LASTEXITCODE -ne 0) { throw ("csc failed with exit code {0}" -f $LASTEXITCODE) }
     if (-not (Test-Path -LiteralPath $Output)) { throw 'csc reported success but the output file is missing.' }
