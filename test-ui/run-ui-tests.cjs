@@ -895,7 +895,7 @@ async function testLayout(server) {
     await waitApp(cdp);
     await sleep(180);
     const narrow = await collect();
-    check('compact-sidebar (720px): narrow layout is active and the dock collapses to an icon-only circle at the old bottom-right spot', narrow.vw === 720 && narrow.compactAttr === true && narrow.labelDisplay === 'none' && narrow.dock.w <= 60 && narrow.vw - narrow.dock.right === 22 && narrow.vh - narrow.dock.bottom === 22, narrow);
+    check('compact-sidebar (720px): narrow layout is active and the dock collapses to an icon-only circle', narrow.vw === 720 && narrow.compactAttr === true && narrow.labelDisplay === 'none' && narrow.dock.w <= 60 && narrow.dock.x === 8 && narrow.vh - narrow.dock.bottom === 10, narrow);
     check('compact-sidebar (720px): dock does not overlap the Workspace selector or composer content', narrow.overlapWorkspace === false && narrow.overlapComposer === false, narrow);
     await q(`document.getElementById('qwen-skin-dock').click(); true`);
     await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
@@ -904,27 +904,27 @@ async function testLayout(server) {
     await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="off"]').click(); true`);
     await sleep(160);
     const forcedStandard = await collect();
-    check('compact-sidebar (720px): panel "Always standard" restores the labelled pill at the old bottom-right spot', forcedStandard.compactSetting === 'off' && forcedStandard.compactChoice === 'off' && forcedStandard.labelDisplay !== 'none' && forcedStandard.dock.w >= 90 && forcedStandard.vw - forcedStandard.dock.right === 22, forcedStandard);
+    check('compact-sidebar (720px): panel "Always standard" restores the labelled pill at the v2.0.0 bottom-left spot', forcedStandard.compactSetting === 'off' && forcedStandard.compactChoice === 'off' && forcedStandard.labelDisplay !== 'none' && forcedStandard.dock.w >= 90 && forcedStandard.dock.x === 66 && forcedStandard.vh - forcedStandard.dock.bottom === 22, forcedStandard);
     await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
     await sleep(160);
     const forcedCompact = await collect();
-    check('compact-sidebar (720px): panel "Always compact" forces the round icon button', forcedCompact.compactSetting === 'on' && forcedCompact.compactChoice === 'on' && forcedCompact.labelDisplay === 'none' && forcedCompact.dock.w <= 60 && forcedCompact.vw - forcedCompact.dock.right === 22, forcedCompact);
+    check('compact-sidebar (720px): panel "Always compact" forces the round icon button', forcedCompact.compactSetting === 'on' && forcedCompact.compactChoice === 'on' && forcedCompact.labelDisplay === 'none' && forcedCompact.dock.w <= 60 && forcedCompact.dock.x === 8 && forcedCompact.vh - forcedCompact.dock.bottom === 10, forcedCompact);
     await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="auto"]').click(); true`);
     await sleep(100);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
     await evaluate(cdp, "document.querySelector('[data-web-shell-root]').removeAttribute('data-compact-sidebar'); true");
     await sleep(180);
     const wide = await collect();
-    check('full sidebar (1280px): dock keeps the labelled pill at the old bottom-right spot', wide.compactAttr === false && wide.labelDisplay !== 'none' && wide.dock.w >= 90 && wide.vw - wide.dock.right === 22, wide);
+    check('full sidebar (1280px): dock keeps the labelled pill at the v2.0.0 bottom-left spot', wide.compactAttr === false && wide.labelDisplay !== 'none' && wide.dock.w >= 90 && wide.dock.x === 66 && wide.vh - wide.dock.bottom === 22, wide);
     check('full sidebar (1280px): dock does not overlap composer content', wide.overlapComposer === false, wide);
     await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="on"]').click(); true`);
     await sleep(160);
     const wideCompact = await collect();
-    check('full sidebar (1280px): panel "Always compact" also works without host compact mode', wideCompact.compactSetting === 'on' && wideCompact.compactChoice === 'on' && wideCompact.labelDisplay === 'none' && wideCompact.dock.w <= 60 && wideCompact.vw - wideCompact.dock.right === 22, wideCompact);
+    check('full sidebar (1280px): panel "Always compact" also works without host compact mode', wideCompact.compactSetting === 'on' && wideCompact.compactChoice === 'on' && wideCompact.labelDisplay === 'none' && wideCompact.dock.w <= 60 && wideCompact.dock.x === 66 && wideCompact.vh - wideCompact.dock.bottom === 22, wideCompact);
     await q(`document.querySelector('[data-pref-choice="dockCompact"][data-value="off"]').click(); true`);
     await sleep(160);
     const wideStandard = await collect();
-    check('full sidebar (1280px): panel "Always standard" keeps the labelled pill', wideStandard.compactSetting === 'off' && wideStandard.compactChoice === 'off' && wideStandard.labelDisplay !== 'none' && wideStandard.dock.w >= 90 && wideStandard.vw - wideStandard.dock.right === 22, wideStandard);
+    check('full sidebar (1280px): panel "Always standard" keeps the labelled pill', wideStandard.compactSetting === 'off' && wideStandard.compactChoice === 'off' && wideStandard.labelDisplay !== 'none' && wideStandard.dock.w >= 90 && wideStandard.dock.x === 66 && wideStandard.vh - wideStandard.dock.bottom === 22, wideStandard);
   } finally { await closePage(cdp); }
 }
 
@@ -989,7 +989,7 @@ async function testDock(server) {
       lockInput: !!document.querySelector('[data-pref="dockLocked"]'),
       resetButton: !!document.querySelector('[data-qs-action="reset-dock-position"]')
     }))()`);
-    check('dock starts unlocked, draggable and at the old bottom-right spot', initial.locked === 'false' && initial.cursor === 'grab' && initial.rightGap === 22 && initial.bottomGap === 22 && initial.inlineLeft === '' && initial.inlineTop === '' && initial.modalHidden === true && initial.lockOpacity === '0', initial);
+    check('dock starts unlocked, draggable and at the v2.0.0 bottom-left spot', initial.locked === 'false' && initial.cursor === 'grab' && initial.x === 66 && initial.bottomGap === 22 && initial.inlineLeft === '' && initial.inlineTop === '' && initial.modalHidden === true && initial.lockOpacity === '0', initial);
     check('studio exposes compact / lock / reset dock controls', controls.title === '皮肤按钮' && controls.compactButtons === 3 && controls.lockInput === true && controls.resetButton === true, controls);
     const lockBadge = await q(`(() => { var d = document.getElementById('qwen-skin-dock'), l = d.querySelector('.qs-dock-lock'); if (!l) return { present: false }; var dr = d.getBoundingClientRect(), lr = l.getBoundingClientRect(); return { present: true, w: Math.round(lr.width), h: Math.round(lr.height), rightOverflow: Math.round(lr.right - dr.right), topOverflow: Math.round(dr.top - lr.top), cx: lr.left + lr.width / 2, cy: lr.top + lr.height / 2 }; })()`);
     check('dock has a small lock badge at its top-right corner', lockBadge.present === true && lockBadge.w >= 18 && lockBadge.w <= 24 && lockBadge.h >= 18 && lockBadge.h <= 24 && lockBadge.rightOverflow > 0 && lockBadge.topOverflow > 0, lockBadge);
@@ -1013,12 +1013,12 @@ async function testDock(server) {
     check('clicking the lock badge again unlocks the dock', iconUnlocked.locked === 'false' && iconUnlocked.checked === false && iconUnlocked.cursor === 'grab' && iconUnlocked.modalHidden === true && iconUnlocked.tip === '锁定皮肤按钮位置' && iconUnlocked.closedShackle === 'none', iconUnlocked);
 
     const cx = initial.x + initial.w / 2, cy = initial.y + initial.h / 2;
-    await mouseDrag(cx, cy, 300, 700);
+    await mouseDrag(cx, cy, 1200, 850);
     await mouseMove(5, 5, false);
     await sleep(280);
     const moved = await dockInfo();
     const savedX = parseInt(moved.inlineLeft, 10), savedY = parseInt(moved.inlineTop, 10);
-    check('dragging moves the dock and does not open the panel', moved.modalHidden === true && initial.x - moved.x > 200 && initial.y - moved.y > 20 && moved.inlineLeft !== '' && moved.inlineTop !== '' && moved.inlineBottom === 'auto' && moved.inlineRight === 'auto' && moved.lockOpacity === '0', { initial, moved });
+    check('dragging moves the dock and does not open the panel', moved.modalHidden === true && moved.x - initial.x > 200 && initial.y - moved.y > 20 && moved.inlineLeft !== '' && moved.inlineTop !== '' && moved.inlineBottom === 'auto' && moved.inlineRight === 'auto' && moved.lockOpacity === '0', { initial, moved });
     check('after release the dock sits at its saved CSS coordinates', Number.isFinite(savedX) && Number.isFinite(savedY) && Math.abs(moved.x - savedX) <= 1 && Math.abs(moved.y - savedY) <= 1, { moved, savedX, savedY });
     await sleep(260);
     const saved = await readPrefs();
@@ -1077,7 +1077,7 @@ async function testDock(server) {
     await mouseMove(5, 5, false);
     await sleep(260);
     const defaulted = await dockInfo();
-    check('after reset the dock returns to the old bottom-right spot', defaulted.rightGap === 22 && defaulted.bottomGap === 22, defaulted);
+    check('after reset the dock returns to the v2.0.0 bottom-left spot', defaulted.x === 66 && defaulted.bottomGap === 22, defaulted);
 
     await mouseMove(defaulted.x + defaulted.w / 2, defaulted.y + defaulted.h / 2, false);
     await sleep(220);
@@ -1096,7 +1096,7 @@ async function testDock(server) {
     await sleep(180);
     const afterHotkey = await dockInfo();
     const prefsHotkey = await readPrefs();
-    check('Ctrl+Alt+R resets the dock position to the old bottom-right spot', unlockedForHotkey === 'false' && beforeHotkey.x !== defaulted.x && afterHotkey.x === defaulted.x && afterHotkey.rightGap === 22 && afterHotkey.bottomGap === 22 && !!prefsHotkey.local && prefsHotkey.local.dockPos === null && prefsHotkey.local.hotkeyDockReset === 'Ctrl+Alt+KeyR', { unlockedForHotkey, beforeHotkey, afterHotkey, prefsHotkey });
+    check('Ctrl+Alt+R resets the dock position to the v2.0.0 bottom-left spot', unlockedForHotkey === 'false' && beforeHotkey.x !== defaulted.x && afterHotkey.x === defaulted.x && afterHotkey.bottomGap === 22 && !!prefsHotkey.local && prefsHotkey.local.dockPos === null && prefsHotkey.local.hotkeyDockReset === 'Ctrl+Alt+KeyR', { unlockedForHotkey, beforeHotkey, afterHotkey, prefsHotkey });
 
     await q(`document.getElementById('qwen-skin-dock').click(); true`);
     await waitFor(cdp, `document.getElementById('qwen-skin-modal').hidden === false`, 1500);
@@ -1114,8 +1114,8 @@ async function testDock(server) {
     await sleep(100);
     await mouseMove(5, 5, false);
     await sleep(160);
-    const noSkinCompact = await q(`(() => { var root = document.documentElement, d = document.getElementById('qwen-skin-dock'), label = d.querySelector('.qs-dock-label'), r = d.getBoundingClientRect(); return { skin: root.classList.contains('qwen-skinned'), compact: root.getAttribute('data-qs-dock-compact'), labelDisplay: getComputedStyle(label).display, width: Math.round(r.width), rightGap: Math.round(innerWidth - r.right) }; })()`);
-    check('compact mode still works while the skin look is switched off', noSkinCompact.skin === false && noSkinCompact.compact === 'on' && noSkinCompact.labelDisplay === 'none' && noSkinCompact.width <= 60 && noSkinCompact.rightGap === 22, noSkinCompact);
+    const noSkinCompact = await q(`(() => { var root = document.documentElement, d = document.getElementById('qwen-skin-dock'), label = d.querySelector('.qs-dock-label'), r = d.getBoundingClientRect(); return { skin: root.classList.contains('qwen-skinned'), compact: root.getAttribute('data-qs-dock-compact'), labelDisplay: getComputedStyle(label).display, width: Math.round(r.width), x: Math.round(r.x) }; })()`);
+    check('compact mode still works while the skin look is switched off', noSkinCompact.skin === false && noSkinCompact.compact === 'on' && noSkinCompact.labelDisplay === 'none' && noSkinCompact.width <= 60 && noSkinCompact.x === 66, noSkinCompact);
   } finally { await closePage(cdp); }
 }
 
